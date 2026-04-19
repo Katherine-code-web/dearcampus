@@ -1,31 +1,40 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Navbar from "@/components/Navbar";
 import ProfileSidebar from "@/components/match/ProfileSidebar";
-import ChatPanel, { ChatMessage } from "@/components/match/ChatPanel";
+import ChatPanel from "@/components/match/ChatPanel";
 import ResultsPanel from "@/components/match/ResultsPanel";
-import { ProfileProvider } from "@/context/ProfileContext";
+import { ProfileProvider, useProfile } from "@/context/ProfileContext";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Menu, Trophy } from "lucide-react";
+import { useAgentChat } from "@/hooks/useAgentChat";
 
 const MatchInner = () => {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const { profile } = useProfile();
+  const {
+    messages,
+    isStreaming,
+    requestCount,
+    maxRequests,
+    topFive,
+    error,
+    sendMessage,
+  } = useAgentChat();
+
   const [showResults, setShowResults] = useState(false);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [resultsSheetOpen, setResultsSheetOpen] = useState(false);
 
+  // Auto-open results panel when Top 5 arrives
+  useEffect(() => {
+    if (topFive && topFive.length > 0) {
+      setShowResults(true);
+      setResultsSheetOpen(true);
+    }
+  }, [topFive]);
+
   const handleSend = (text: string) => {
-    setMessages((prev) => [
-      ...prev,
-      { id: crypto.randomUUID(), role: "user", content: text },
-      {
-        id: crypto.randomUUID(),
-        role: "assistant",
-        content:
-          "Thanks! I've got your profile. The AI matching backend isn't connected yet — once it is, I'll return your Top 5 best-fit U.S. universities right here.",
-      },
-    ]);
-    setShowResults(true);
+    sendMessage(text, profile);
     setProfileSheetOpen(false);
   };
 
@@ -46,7 +55,7 @@ const MatchInner = () => {
           </SheetContent>
         </Sheet>
 
-        {showResults && (
+        {topFive && topFive.length > 0 && (
           <Sheet open={resultsSheetOpen} onOpenChange={setResultsSheetOpen}>
             <SheetTrigger asChild>
               <Button size="sm" className="gradient-teal text-white">
@@ -54,7 +63,10 @@ const MatchInner = () => {
               </Button>
             </SheetTrigger>
             <SheetContent side="bottom" className="h-[85vh] p-0 overflow-hidden">
-              <ResultsPanel onClose={() => setResultsSheetOpen(false)} />
+              <ResultsPanel
+                topFive={topFive}
+                onClose={() => setResultsSheetOpen(false)}
+              />
             </SheetContent>
           </Sheet>
         )}
@@ -64,27 +76,39 @@ const MatchInner = () => {
       <div
         className="flex-1 hidden md:grid overflow-hidden pt-16"
         style={{
-          gridTemplateColumns: showResults
-            ? "300px 1fr 380px"
-            : "300px 1fr",
+          gridTemplateColumns: showResults ? "300px 1fr 380px" : "300px 1fr",
         }}
       >
         <aside className="border-r border-border overflow-hidden shadow-card">
           <ProfileSidebar onSendProfile={handleSend} />
         </aside>
         <section className="overflow-hidden">
-          <ChatPanel messages={messages} onSend={handleSend} />
+          <ChatPanel
+            messages={messages}
+            isStreaming={isStreaming}
+            requestCount={requestCount}
+            maxRequests={maxRequests}
+            error={error}
+            onSend={handleSend}
+          />
         </section>
         {showResults && (
           <aside className="overflow-hidden">
-            <ResultsPanel onClose={() => setShowResults(false)} />
+            <ResultsPanel topFive={topFive} onClose={() => setShowResults(false)} />
           </aside>
         )}
       </div>
 
       {/* Mobile chat (always visible) */}
       <div className="flex-1 md:hidden overflow-hidden">
-        <ChatPanel messages={messages} onSend={handleSend} />
+        <ChatPanel
+          messages={messages}
+          isStreaming={isStreaming}
+          requestCount={requestCount}
+          maxRequests={maxRequests}
+          error={error}
+          onSend={handleSend}
+        />
       </div>
     </div>
   );
