@@ -1,0 +1,248 @@
+import { useCallback, useRef, useState } from "react";
+import type { Profile } from "@/context/ProfileContext";
+
+export type ToolEvent = {
+  id: string;
+  tool_name: string;
+  status: "running" | "done" | "error";
+  summary: string;
+};
+
+export type ChatMessage = {
+  id: string;
+  role: "user" | "assistant";
+  content: string;
+  tools?: ToolEvent[];
+  thinking?: boolean;
+};
+
+export type TopFiveSchool = {
+  school_name: string;
+  state?: string;
+  city?: string;
+  estimated_annual_cost?: number;
+  median_earnings_10yr?: number;
+  admission_probability?: number;
+  admission_category?: string;
+  completion_rate?: number;
+  eligible_scholarships?: string[];
+  why_recommended?: string;
+  score?: number;
+};
+
+const MAX_REQUESTS = 10;
+
+const summarizeToolCall = (name: string, input: any): string => {
+  switch (name) {
+    case "search_candidate_schools":
+      return `Searching schools (${input?.field_of_study ?? "all fields"})…`;
+    case "get_school_detail":
+      return `Looking up ${input?.school_name ?? "school"}…`;
+    case "check_financial_aid":
+      return `Checking scholarships…`;
+    case "analyze_admission_chance":
+      return `Analyzing admission for ${input?.school_name ?? "school"}…`;
+    case "calculate_cost_by_nationality":
+      return `Pricing ${input?.school_name ?? "school"} for your nationality…`;
+    case "rank_and_recommend":
+      return `Ranking your Top 5…`;
+    default:
+      return `Running ${name}…`;
+  }
+};
+
+const summarizeToolResult = (name: string, result: any): string => {
+  if (!result || result.error) return `Error in ${name}`;
+  switch (name) {
+    case "search_candidate_schools":
+      return `Found ${result.count ?? result.schools?.length ?? 0} schools`;
+    case "get_school_detail":
+      return `Got details for ${result.school?.["school.name"] ?? "school"}`;
+    case "check_financial_aid":
+      return `${result.eligible_count ?? 0} eligible scholarships`;
+    case "analyze_admission_chance":
+      return result.summary ?? `Analyzed ${result.school_name}`;
+    case "calculate_cost_by_nationality":
+      return `${result.school_name}: ~$${(result.estimated_annual_cost ?? 0).toLocaleString()}/yr`;
+    case "rank_and_recommend":
+      return `Top 5 ranked`;
+    default:
+      return `Done`;
+  }
+};
+
+export const useAgentChat = () => {
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isStreaming, setIsStreaming] = useState(false);
+  const [requestCount, setRequestCount] = useState(0);
+  const [topFive, setTopFive] = useState<TopFiveSchool[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
+
+  const sendMessage = useCallback(
+    async (userText: string, profile: Profile) => {
+      if (isStreaming) return;
+      if (requestCount >= MAX_REQUESTS) {
+        setError(`You've reached the limit of ${MAX_REQUESTS} questions for this session.`);
+        return;
+      }
+      setError(null);
+
+      const userMsg: ChatMessage = {
+        id: crypto.randomUUID(),
+        role: "user",
+        content: userText,
+      };
+      const assistantId = crypto.randomUUID();
+      const assistantMsg: ChatMessage = {
+        id: assistantId,
+        role: "assistant",
+        content: "",
+        tools: [],
+        thinking: true,
+      };
+
+      // chat_history sent to backend (excluding the new user msg)
+      const historyForApi = messages.map((m) => ({ role: m.role, content: m.content }));
+
+      setMessages((prev) => [...prev, userMsg, assistantMsg]);
+      setIsStreaming(true);
+      setRequestCount((n) => n + 1);
+
+      const controller = new AbortController();
+      abortRef.current = controller;
+
+      const updateAssistant = (mut: (m: ChatMessage) => ChatMessage) =>
+        setMessages((prev) =>
+          prev.map((m) => (m.id === assistantId ? mut(m) : m)),
+        );
+
+      const url = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/agent-chat`;
+
+      try {
+        const resp = await fetch(url, {
+          method: "POST",
+          signal: controller.signal,
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY}`,
+          },
+          body: JSON.stringify({
+            message: userText,
+            chat_history: historyForApi,
+            student_profile: profile,
+          }),
+        });
+
+        if (!resp.ok || !resp.body) {
+          const txt = await resp.text().catch(() => "");
+          throw new Error(`Server error (${resp.status}): ${txt.slice(0, 200)}`);
+        }
+
+        const reader = resp.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+        let assistantText = "";
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          let idx: number;
+          while ((idx = buffer.indexOf("\n")) !== -1) {
+            let line = buffer.slice(0, idx);
+            buffer = buffer.slice(idx + 1);
+            if (line.endsWith("\r")) line = line.slice(0, -1);
+            if (!line.startsWith("data: ")) continue;
+            const data = line.slice(6).trim();
+            if (data === "[DONE]") continue;
+
+            let evt: any;
+            try {
+              evt = JSON.parse(data);
+            } catch {
+              buffer = line + "\n" + buffer;
+              break;
+            }
+
+            if (evt.type === "thinking") {
+              // Keep "thinking" pulse visible until first final/tool — but capture text too
+              if (typeof evt.content === "string" && evt.content.length > 1) {
+                assistantText += (assistantText ? "\n\n" : "") + evt.content;
+                updateAssistant((m) => ({ ...m, content: assistantText }));
+              }
+            } else if (evt.type === "tool_call") {
+              const tool: ToolEvent = {
+                id: evt.tool_use_id ?? crypto.randomUUID(),
+                tool_name: evt.tool_name,
+                status: "running",
+                summary: summarizeToolCall(evt.tool_name, evt.tool_input),
+              };
+              updateAssistant((m) => ({
+                ...m,
+                thinking: true,
+                tools: [...(m.tools ?? []), tool],
+              }));
+            } else if (evt.type === "tool_result") {
+              const summary = summarizeToolResult(evt.tool_name, evt.result);
+              updateAssistant((m) => ({
+                ...m,
+                tools: (m.tools ?? []).map((t) =>
+                  t.id === evt.tool_use_id
+                    ? {
+                        ...t,
+                        status: evt.result?.error ? "error" : "done",
+                        summary,
+                      }
+                    : t,
+                ),
+              }));
+              if (evt.tool_name === "rank_and_recommend" && evt.result?.top_5) {
+                setTopFive(evt.result.top_5);
+              }
+            } else if (evt.type === "final") {
+              assistantText = evt.content || assistantText || "Done.";
+              updateAssistant((m) => ({
+                ...m,
+                content: assistantText,
+                thinking: false,
+              }));
+            } else if (evt.type === "error") {
+              setError(evt.content ?? "Something went wrong.");
+              updateAssistant((m) => ({
+                ...m,
+                content: `⚠️ ${evt.content ?? "Something went wrong."}`,
+                thinking: false,
+              }));
+            }
+          }
+        }
+
+        updateAssistant((m) => ({ ...m, thinking: false }));
+      } catch (e) {
+        const msg = e instanceof Error ? e.message : "Unknown error";
+        setError(msg);
+        updateAssistant((m) => ({
+          ...m,
+          content: `⚠️ ${msg}`,
+          thinking: false,
+        }));
+      } finally {
+        setIsStreaming(false);
+        abortRef.current = null;
+      }
+    },
+    [isStreaming, messages, requestCount],
+  );
+
+  return {
+    messages,
+    isStreaming,
+    requestCount,
+    maxRequests: MAX_REQUESTS,
+    topFive,
+    error,
+    sendMessage,
+  };
+};
