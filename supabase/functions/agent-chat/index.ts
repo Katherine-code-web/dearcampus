@@ -1,17 +1,13 @@
 // Anthropic-powered College Match agent with tool use, streamed via SSE.
 // deno-lint-ignore-file no-explicit-any
 
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY")?.trim();
-const SCORECARD_KEY = Deno.env.get("COLLEGE_SCORECARD_API_KEY")?.trim();
-
-console.log("ANTHROPIC_API_KEY present:", !!ANTHROPIC_API_KEY, "length:", ANTHROPIC_API_KEY?.length, "prefix:", ANTHROPIC_API_KEY?.slice(0, 7));
-console.log("COLLEGE_SCORECARD_API_KEY present:", !!SCORECARD_KEY, "length:", SCORECARD_KEY?.length);
 const SCORECARD_BASE = "https://api.data.gov/ed/collegescorecard/v1/schools";
 
 const MODEL = "claude-sonnet-4-20250514";
@@ -194,7 +190,7 @@ const TOOLS = [
 ];
 
 // ---------- Tool implementations ----------
-async function searchCandidateSchools(input: any) {
+async function searchCandidateSchools(input: any, scorecardKey: string) {
   const cip = FIELD_TO_CIP[input.field_of_study] ?? null;
   const max = Math.min(Math.max(input.max_results ?? 18, 5), 25);
   const fields = [
@@ -216,7 +212,7 @@ async function searchCandidateSchools(input: any) {
   ].join(",");
 
   const params = new URLSearchParams({
-    api_key: SCORECARD_KEY ?? "",
+    api_key: scorecardKey,
     fields,
     "school.operating": "1",
     "school.degrees_awarded.predominant": "3", // bachelor's predominant
@@ -253,9 +249,9 @@ async function searchCandidateSchools(input: any) {
   return { count: results.length, schools: results };
 }
 
-async function getSchoolDetail(input: any) {
+async function getSchoolDetail(input: any, scorecardKey: string) {
   const params = new URLSearchParams({
-    api_key: SCORECARD_KEY ?? "",
+    api_key: scorecardKey,
     fields: [
       "id",
       "school.name",
@@ -416,12 +412,12 @@ function rankAndRecommend(input: any) {
   return { top_5: scored.slice(0, 5) };
 }
 
-async function runTool(name: string, input: any) {
+async function runTool(name: string, input: any, scorecardKey: string) {
   switch (name) {
     case "search_candidate_schools":
-      return await searchCandidateSchools(input);
+      return await searchCandidateSchools(input, scorecardKey);
     case "get_school_detail":
-      return await getSchoolDetail(input);
+      return await getSchoolDetail(input, scorecardKey);
     case "check_financial_aid":
       return checkFinancialAid(input);
     case "analyze_admission_chance":
@@ -436,37 +432,57 @@ async function runTool(name: string, input: any) {
 }
 
 // ---------- Anthropic call ----------
-async function callAnthropic(messages: any[]) {
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
+async function callAnthropic(messages: any[], anthropicKey: string) {
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
-      "x-api-key": ANTHROPIC_API_KEY ?? "",
+      "Content-Type": "application/json",
+      "x-api-key": anthropicKey,
       "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
     },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 2048,
+      max_tokens: 4096,
       system: SYSTEM_PROMPT,
       tools: TOOLS,
       messages,
     }),
   });
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`Anthropic ${res.status}: ${txt.slice(0, 300)}`);
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.log("Anthropic API error:", response.status, errorText);
+    throw new Error(`Anthropic API error: ${response.status} ${errorText.slice(0, 300)}`);
   }
-  return await res.json();
+  return await response.json();
 }
 
 // ---------- Handler ----------
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
+  const scorecardKey = Deno.env.get("COLLEGE_SCORECARD_API_KEY");
+
+  console.log("ANTHROPIC_API_KEY present:", !!anthropicKey, "length:", anthropicKey?.length);
+  console.log("SCORECARD_KEY present:", !!scorecardKey);
+
+  if (!anthropicKey) {
+    return new Response(
+      JSON.stringify({ error: "ANTHROPIC_API_KEY not found in environment" }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+
+  if (!scorecardKey) {
+    return new Response(
+      JSON.stringify({ error: "COLLEGE_SCORECARD_API_KEY not found in environment" }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
 
   try {
-    if (!ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not configured");
-    if (!SCORECARD_KEY) throw new Error("COLLEGE_SCORECARD_API_KEY is not configured");
-
     const body = await req.json();
     const userMessage = String(body.message ?? "").slice(0, 4000);
     const chatHistory = Array.isArray(body.chat_history) ? body.chat_history : [];
@@ -479,7 +495,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Build the conversation with profile context as the first user turn nuance
     const profileBlurb = `\n\n[Student profile JSON for tools: ${JSON.stringify(profile)}]`;
     const messages: any[] = [
       ...chatHistory
@@ -491,8 +506,7 @@ Deno.serve(async (req) => {
     const stream = new ReadableStream({
       async start(controller) {
         const enc = new TextEncoder();
-        const send = (event: any) =>
-          controller.enqueue(enc.encode(`data: ${JSON.stringify(event)}\n\n`));
+        const send = (event: any) => controller.enqueue(enc.encode(`data: ${JSON.stringify(event)}\n\n`));
 
         try {
           send({ type: "thinking", content: "Analyzing your profile…" });
@@ -500,11 +514,10 @@ Deno.serve(async (req) => {
           let safety = 0;
           while (safety < 8) {
             safety++;
-            const resp = await callAnthropic(messages);
+            const resp = await callAnthropic(messages, anthropicKey);
             const content = resp.content ?? [];
-
-            // Collect any text deltas as "thinking" chunks
             const textParts = content.filter((b: any) => b.type === "text");
+
             for (const t of textParts) {
               if (t.text?.trim()) send({ type: "thinking", content: t.text });
             }
@@ -512,13 +525,11 @@ Deno.serve(async (req) => {
             const toolUses = content.filter((b: any) => b.type === "tool_use");
 
             if (resp.stop_reason === "end_turn" || toolUses.length === 0) {
-              const finalText = textParts.map((t: any) => t.text).join("\n").trim() ||
-                "I've finished analyzing — see your Top 5 results.";
+              const finalText = textParts.map((t: any) => t.text).join("\n").trim() || "I've finished analyzing — see your Top 5 results.";
               send({ type: "final", content: finalText });
               break;
             }
 
-            // Push the assistant turn (with tool_use blocks) into the message history
             messages.push({ role: "assistant", content });
 
             const toolResults: any[] = [];
@@ -529,18 +540,21 @@ Deno.serve(async (req) => {
                 tool_input: tu.input,
                 tool_use_id: tu.id,
               });
+
               let result;
               try {
-                result = await runTool(tu.name, tu.input ?? {});
+                result = await runTool(tu.name, tu.input ?? {}, scorecardKey);
               } catch (e) {
                 result = { error: e instanceof Error ? e.message : String(e) };
               }
+
               send({
                 type: "tool_result",
                 tool_name: tu.name,
                 tool_use_id: tu.id,
                 result,
               });
+
               toolResults.push({
                 type: "tool_result",
                 tool_use_id: tu.id,
@@ -554,18 +568,14 @@ Deno.serve(async (req) => {
           if (safety >= 8) {
             send({
               type: "final",
-              content:
-                "I had to stop the analysis early after several tool rounds. Please refine your question and try again.",
+              content: "I had to stop the analysis early after several tool rounds. Please refine your question and try again.",
             });
           }
         } catch (err) {
           console.error("agent loop error", err);
-          send({
-            type: "error",
-            content: err instanceof Error ? err.message : "Unknown error",
-          });
+          send({ type: "error", content: err instanceof Error ? err.message : "Unknown error" });
         } finally {
-          controller.enqueue(enc.encode(`data: [DONE]\n\n`));
+          controller.enqueue(enc.encode("data: [DONE]\n\n"));
           controller.close();
         }
       },
