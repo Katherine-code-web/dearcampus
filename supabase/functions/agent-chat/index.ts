@@ -214,12 +214,16 @@ async function searchCandidateSchools(input: any, scorecardKey: string) {
   const params = new URLSearchParams({
     api_key: scorecardKey,
     fields,
-    "school.operating": "1",
-    "school.degrees_awarded.predominant": "3", // bachelor's predominant
+    "school.degrees_awarded.predominant": "3",
+    "latest.student.size__range": "200..",
     per_page: String(max),
-    sort: "latest.earnings.10_yrs_after_entry.median:desc",
+    _sort: "latest.earnings.10_yrs_after_entry.median:desc",
   });
-  if (cip) params.set("latest.programs.cip_4_digit.code__range", `${cip}0000..${cip}9999`);
+  if (cip) {
+    const lo = parseInt(cip) * 100;
+    const hi = lo + 99;
+    params.set("latest.programs.cip_4_digit.code__range", `${lo}..${hi}`);
+  }
   if (input.state) params.set("school.state", input.state);
 
   const url = `${SCORECARD_BASE}?${params.toString()}`;
