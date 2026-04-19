@@ -1,20 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Send } from "lucide-react";
+import { Send, Wrench, Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
-
-export type ChatMessage = {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-};
+import type { ChatMessage, ToolEvent } from "@/hooks/useAgentChat";
 
 type Props = {
   messages: ChatMessage[];
+  isStreaming: boolean;
+  requestCount: number;
+  maxRequests: number;
+  error: string | null;
   onSend: (text: string) => void;
 };
 
-const ChatPanel = ({ messages, onSend }: Props) => {
+const ChatPanel = ({
+  messages,
+  isStreaming,
+  requestCount,
+  maxRequests,
+  error,
+  onSend,
+}: Props) => {
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
 
@@ -27,10 +33,12 @@ const ChatPanel = ({ messages, onSend }: Props) => {
 
   const send = () => {
     const text = input.trim();
-    if (!text) return;
+    if (!text || isStreaming) return;
     onSend(text);
     setInput("");
   };
+
+  const limitReached = requestCount >= maxRequests;
 
   return (
     <div className="h-full flex flex-col bg-surface">
@@ -38,7 +46,7 @@ const ChatPanel = ({ messages, onSend }: Props) => {
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 md:px-8 py-6">
         <div className="max-w-3xl mx-auto space-y-4">
           {messages.length === 0 && (
-            <div className="text-center py-16">
+            <div className="text-center py-12">
               <div className="text-5xl mb-4">🎓</div>
               <h2 className="font-display text-2xl font-bold text-foreground mb-2">
                 Hi! I'm your College Match Agent.
@@ -46,61 +54,161 @@ const ChatPanel = ({ messages, onSend }: Props) => {
               <p className="text-muted-foreground max-w-md mx-auto">
                 Fill in your profile on the left and hit{" "}
                 <span className="font-semibold text-teal">Find My Top 5</span>,
-                or just describe yourself below — whatever feels easier.
+                or just describe yourself below.
               </p>
             </div>
           )}
 
           {messages.map((m) => (
-            <div
-              key={m.id}
-              className={cn(
-                "flex animate-fade-up",
-                m.role === "user" ? "justify-end" : "justify-start"
-              )}
-            >
-              <div
-                className={cn(
-                  "max-w-[80%] rounded-2xl px-4 py-3 text-sm leading-relaxed shadow-sm",
-                  m.role === "user"
-                    ? "gradient-teal text-white rounded-br-sm"
-                    : "bg-card text-foreground border border-border rounded-bl-sm"
-                )}
-              >
-                {m.content}
-              </div>
-            </div>
+            <MessageBubble key={m.id} message={m} />
           ))}
         </div>
       </div>
 
+      {/* Error banner */}
+      {error && (
+        <div className="px-4 py-2 bg-destructive/10 text-destructive text-sm border-t border-destructive/20">
+          ⚠️ {error}
+        </div>
+      )}
+
       {/* Input */}
       <div className="border-t border-border bg-background p-4">
-        <div className="max-w-3xl mx-auto flex gap-2 items-end">
-          <textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                send();
-              }
-            }}
-            rows={1}
-            placeholder="Describe yourself or ask a question…"
-            className="flex-1 resize-none rounded-xl border border-input bg-background px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal/30 focus:border-teal max-h-32"
-          />
-          <Button
-            onClick={send}
-            disabled={!input.trim()}
-            className="gradient-teal text-white h-12 px-5"
-          >
-            <Send className="h-4 w-4" />
-          </Button>
+        <div className="max-w-3xl mx-auto">
+          <div className="flex gap-2 items-end">
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  send();
+                }
+              }}
+              rows={1}
+              disabled={limitReached}
+              placeholder="Tell me about yourself — nationality, GPA, SAT, budget, field…"
+              className="flex-1 resize-none rounded-xl border border-input bg-background px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal/30 focus:border-teal max-h-32 disabled:opacity-50"
+            />
+            <Button
+              onClick={send}
+              disabled={!input.trim() || isStreaming || limitReached}
+              className="gradient-teal text-white h-12 px-5"
+            >
+              <Send className="h-4 w-4" />
+            </Button>
+          </div>
+          <div className="flex items-center justify-between mt-2 text-xs text-muted-foreground">
+            <span>
+              {requestCount}/{maxRequests} questions used
+            </span>
+            {isStreaming && <span className="text-teal animate-pulse">● Agent working…</span>}
+          </div>
         </div>
       </div>
     </div>
   );
 };
+
+const MessageBubble = ({ message }: { message: ChatMessage }) => {
+  const isUser = message.role === "user";
+  const showThinking = message.thinking && !message.content && (message.tools?.length ?? 0) === 0;
+
+  if (isUser) {
+    return (
+      <div className="flex justify-end animate-fade-up">
+        <div className="max-w-[80%] gradient-teal text-white rounded-2xl rounded-br-sm px-4 py-3 text-sm leading-relaxed shadow-sm whitespace-pre-wrap">
+          {message.content}
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex gap-3 animate-fade-up">
+      <div className="h-8 w-8 rounded-full gradient-teal flex items-center justify-center text-sm shrink-0 shadow-sm">
+        🎯
+      </div>
+      <div className="flex-1 min-w-0 space-y-2">
+        {/* Tool call chips */}
+        {(message.tools ?? []).map((t) => (
+          <ToolChip key={t.id} tool={t} />
+        ))}
+
+        {/* Thinking pulse */}
+        {showThinking && <ThinkingPulse />}
+
+        {/* Text content */}
+        {message.content && (
+          <div className="bg-card text-foreground border border-border rounded-2xl rounded-bl-sm px-4 py-3 text-sm leading-relaxed shadow-sm whitespace-pre-wrap">
+            {message.content}
+          </div>
+        )}
+
+        {/* Late thinking pulse (after some tools/content already streamed) */}
+        {message.thinking && !showThinking && (
+          <div className="text-xs text-muted-foreground flex items-center gap-1 pl-2">
+            <span className="inline-flex gap-1">
+              <Dot delay="0ms" />
+              <Dot delay="150ms" />
+              <Dot delay="300ms" />
+            </span>
+            <span>thinking…</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const ToolChip = ({ tool }: { tool: ToolEvent }) => {
+  const icon =
+    tool.status === "done" ? (
+      <Check className="h-3.5 w-3.5" />
+    ) : tool.status === "error" ? (
+      <X className="h-3.5 w-3.5" />
+    ) : (
+      <Wrench className="h-3.5 w-3.5 animate-pulse" />
+    );
+  const color =
+    tool.status === "done"
+      ? "bg-teal/10 border-teal/30 text-teal"
+      : tool.status === "error"
+        ? "bg-destructive/10 border-destructive/30 text-destructive"
+        : "bg-indigo/10 border-indigo/30 text-indigo";
+  return (
+    <div
+      className={cn(
+        "inline-flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-full border w-fit",
+        "animate-[slide-in-right_0.3s_ease-out]",
+        color,
+      )}
+      style={{
+        animation: "fade-up 0.3s ease-out both",
+      }}
+    >
+      {icon}
+      <span>{tool.summary}</span>
+    </div>
+  );
+};
+
+const ThinkingPulse = () => (
+  <div className="bg-card border border-border rounded-2xl rounded-bl-sm px-4 py-3 inline-flex items-center gap-3 shadow-sm">
+    <span className="inline-flex gap-1">
+      <Dot delay="0ms" />
+      <Dot delay="150ms" />
+      <Dot delay="300ms" />
+    </span>
+    <span className="text-sm text-muted-foreground">Agent is thinking…</span>
+  </div>
+);
+
+const Dot = ({ delay }: { delay: string }) => (
+  <span
+    className="h-2 w-2 rounded-full bg-teal animate-pulse"
+    style={{ animationDelay: delay }}
+  />
+);
 
 export default ChatPanel;

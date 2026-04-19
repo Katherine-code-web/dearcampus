@@ -1,0 +1,586 @@
+// Anthropic-powered College Match agent with tool use, streamed via SSE.
+// deno-lint-ignore-file no-explicit-any
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+};
+
+const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
+const SCORECARD_KEY = Deno.env.get("COLLEGE_SCORECARD_API_KEY");
+const SCORECARD_BASE = "https://api.data.gov/ed/collegescorecard/v1/schools";
+
+const MODEL = "claude-sonnet-4-20250514";
+
+const SYSTEM_PROMPT = `You are an expert U.S. college advisor. A student will describe their profile.
+Use the tools to search for real schools, analyze costs based on their nationality, check admission chances, and find scholarships.
+Always produce a final Top 5 recommendation.
+Respond in the same language the student uses.
+Be encouraging but realistic about admission chances.
+
+Workflow guidance:
+1. First call search_candidate_schools with the student's field and (if US) state to get ~15-20 candidates.
+2. For the most promising candidates, call analyze_admission_chance and calculate_cost_by_nationality.
+3. Call check_financial_aid once to surface eligible scholarships.
+4. Finally call rank_and_recommend with the gathered data, then write a clear, encouraging Top 5 summary.`;
+
+// ---------- CIP code mapping ----------
+const FIELD_TO_CIP: Record<string, string> = {
+  "Computer Science & IT": "11",
+  "Engineering": "14",
+  "Business/Management & MBA": "52",
+  "Biology & Life Sciences": "26",
+  "Medicine/Nursing & Health": "51",
+  "Mathematics & Statistics": "27",
+  "Physical Sciences": "40",
+  "Psychology": "42",
+  "Social Sciences": "45",
+  "Education & Teaching": "13",
+  "Communication & Media": "09",
+  "Visual & Performing Arts": "50",
+  "English & Literature": "23",
+  "Foreign Languages": "16",
+  "Law & Legal Studies": "22",
+  "Architecture": "04",
+  "Agriculture": "01",
+  "Criminal Justice": "43",
+  "Public Policy": "44",
+  "Philosophy & Religion": "38",
+  "Liberal Arts & Humanities": "24",
+  "History": "54",
+  "Interdisciplinary Studies": "30",
+};
+
+// ---------- Scholarships ----------
+type Scholarship = {
+  name: string;
+  amount: string;
+  intl_eligible: boolean;
+  min_gpa?: number;
+  min_sat?: number;
+  fields?: string[];
+  notes: string;
+};
+
+const SCHOLARSHIPS: Scholarship[] = [
+  { name: "Fulbright Foreign Student Program", amount: "Full tuition + stipend", intl_eligible: true, min_gpa: 3.5, notes: "Graduate study; need-based + merit." },
+  { name: "Hubert H. Humphrey Fellowship", amount: "Full tuition + stipend", intl_eligible: true, min_gpa: 3.3, notes: "Mid-career professionals from designated countries." },
+  { name: "AAUW International Fellowship", amount: "$20,000 - $30,000", intl_eligible: true, min_gpa: 3.5, notes: "Women pursuing graduate study in the U.S." },
+  { name: "MIT Need-Blind International Aid", amount: "Up to full need", intl_eligible: true, min_gpa: 3.7, min_sat: 1450, notes: "MIT is need-blind for international undergrads." },
+  { name: "Harvard Financial Aid Initiative", amount: "Up to full need", intl_eligible: true, min_gpa: 3.8, min_sat: 1500, notes: "Need-blind for all applicants including international." },
+  { name: "Yale Need-Based International Aid", amount: "Up to full need", intl_eligible: true, min_gpa: 3.8, min_sat: 1480, notes: "Need-blind admissions for international students." },
+  { name: "Stanford Knight-Hennessy Scholars", amount: "Full tuition + stipend", intl_eligible: true, min_gpa: 3.7, notes: "Graduate scholarship across all Stanford programs." },
+  { name: "Princeton Need-Based Aid", amount: "Up to full need", intl_eligible: true, min_gpa: 3.8, min_sat: 1480, notes: "Generous aid extends to international undergrads." },
+  { name: "NYU Wagner Dean's Scholarship", amount: "$10,000 - $25,000/yr", intl_eligible: true, min_gpa: 3.5, fields: ["Public Policy", "Social Sciences"], notes: "Merit-based for graduate public service students." },
+  { name: "Pell Grant", amount: "Up to $7,395/yr", intl_eligible: false, notes: "U.S. citizens with demonstrated financial need." },
+  { name: "National Merit Scholarship", amount: "$2,500 - full ride", intl_eligible: false, min_sat: 1450, notes: "U.S. high school students based on PSAT scores." },
+  { name: "Coca-Cola Scholars Program", amount: "$20,000", intl_eligible: false, min_gpa: 3.0, notes: "U.S. high school seniors; leadership-focused." },
+  { name: "Gates Scholarship", amount: "Full cost of attendance", intl_eligible: false, min_gpa: 3.3, notes: "Minority U.S. students with financial need." },
+  { name: "Jack Kent Cooke Foundation", amount: "Up to $55,000/yr", intl_eligible: false, min_gpa: 3.5, min_sat: 1200, notes: "High-achieving U.S. students with financial need." },
+  { name: "STEM Department Merit Awards", amount: "$5,000 - $25,000/yr", intl_eligible: true, min_gpa: 3.6, min_sat: 1350, fields: ["Computer Science & IT", "Engineering", "Mathematics & Statistics", "Physical Sciences"], notes: "Common at large public + private STEM-heavy universities." },
+];
+
+// ---------- Tools schema ----------
+const TOOLS = [
+  {
+    name: "search_candidate_schools",
+    description: "Search U.S. colleges from College Scorecard by field of study and optional state filter. Returns ~15-20 candidate schools with tuition, earnings, and admissions data.",
+    input_schema: {
+      type: "object",
+      properties: {
+        field_of_study: { type: "string", description: "Student's intended field of study label, e.g. 'Computer Science & IT'." },
+        state: { type: "string", description: "Optional 2-letter state code to bias search, e.g. 'CA'." },
+        max_results: { type: "number", description: "Max schools to return (default 18, cap 25)." },
+      },
+      required: ["field_of_study"],
+    },
+  },
+  {
+    name: "get_school_detail",
+    description: "Get detailed info for a single U.S. school by name or Scorecard ID, including programs offered.",
+    input_schema: {
+      type: "object",
+      properties: {
+        school_name: { type: "string" },
+        school_id: { type: "number" },
+      },
+    },
+  },
+  {
+    name: "check_financial_aid",
+    description: "Find scholarships the student is likely eligible for, filtered by nationality, GPA, SAT, and field.",
+    input_schema: {
+      type: "object",
+      properties: {
+        nationality: { type: "string" },
+        gpa: { type: "number" },
+        sat: { type: "number" },
+        field_of_study: { type: "string" },
+      },
+      required: ["nationality"],
+    },
+  },
+  {
+    name: "analyze_admission_chance",
+    description: "Estimate admission probability for one school given the student's SAT and GPA. Returns probability and category (Reach/Target/Safety).",
+    input_schema: {
+      type: "object",
+      properties: {
+        school_name: { type: "string" },
+        admission_rate: { type: "number" },
+        school_sat_avg: { type: "number" },
+        student_sat: { type: "number" },
+        student_gpa: { type: "number" },
+      },
+      required: ["school_name", "admission_rate", "student_sat", "student_gpa"],
+    },
+  },
+  {
+    name: "calculate_cost_by_nationality",
+    description: "Estimate annual cost for the student at a school, adjusted for nationality, residency, and merit-based discounts.",
+    input_schema: {
+      type: "object",
+      properties: {
+        school_name: { type: "string" },
+        school_state: { type: "string" },
+        ownership: { type: "number", description: "1=public, 2=private nonprofit, 3=private for-profit" },
+        tuition_in_state: { type: "number" },
+        tuition_out_of_state: { type: "number" },
+        avg_net_price_public: { type: "number" },
+        avg_net_price_private: { type: "number" },
+        nationality: { type: "string" },
+        home_state: { type: "string" },
+        gpa: { type: "number" },
+        sat: { type: "number" },
+        need_blind_intl: { type: "boolean" },
+      },
+      required: ["school_name", "nationality"],
+    },
+  },
+  {
+    name: "rank_and_recommend",
+    description: "Rank candidate schools using weighted scores (value 30%, employment 25%, admission_fit 25%, cost 20%) and return the top 5 with explanations.",
+    input_schema: {
+      type: "object",
+      properties: {
+        student_profile: { type: "object" },
+        candidates: {
+          type: "array",
+          items: {
+            type: "object",
+            properties: {
+              school_name: { type: "string" },
+              state: { type: "string" },
+              city: { type: "string" },
+              estimated_annual_cost: { type: "number" },
+              median_earnings_10yr: { type: "number" },
+              admission_probability: { type: "number" },
+              admission_category: { type: "string" },
+              completion_rate: { type: "number" },
+              eligible_scholarships: { type: "array", items: { type: "string" } },
+              why_recommended: { type: "string" },
+            },
+            required: ["school_name"],
+          },
+        },
+      },
+      required: ["candidates"],
+    },
+  },
+];
+
+// ---------- Tool implementations ----------
+async function searchCandidateSchools(input: any) {
+  const cip = FIELD_TO_CIP[input.field_of_study] ?? null;
+  const max = Math.min(Math.max(input.max_results ?? 18, 5), 25);
+  const fields = [
+    "id",
+    "school.name",
+    "school.state",
+    "school.city",
+    "school.ownership",
+    "latest.cost.tuition.in_state",
+    "latest.cost.tuition.out_of_state",
+    "latest.cost.avg_net_price.public",
+    "latest.cost.avg_net_price.private",
+    "latest.earnings.10_yrs_after_entry.median",
+    "latest.aid.median_debt.completers.overall",
+    "latest.completion.rate_suppressed.overall",
+    "latest.student.size",
+    "latest.admissions.admission_rate.overall",
+    "latest.admissions.sat_scores.average.overall",
+  ].join(",");
+
+  const params = new URLSearchParams({
+    api_key: SCORECARD_KEY ?? "",
+    fields,
+    "school.operating": "1",
+    "school.degrees_awarded.predominant": "3", // bachelor's predominant
+    per_page: String(max),
+    sort: "latest.earnings.10_yrs_after_entry.median:desc",
+  });
+  if (cip) params.set("latest.programs.cip_4_digit.code__range", `${cip}0000..${cip}9999`);
+  if (input.state) params.set("school.state", input.state);
+
+  const url = `${SCORECARD_BASE}?${params.toString()}`;
+  const res = await fetch(url);
+  if (!res.ok) {
+    const txt = await res.text();
+    return { error: `Scorecard search failed: ${res.status}`, detail: txt.slice(0, 200) };
+  }
+  const json = await res.json();
+  const results = (json.results ?? []).map((r: any) => ({
+    id: r.id,
+    name: r["school.name"],
+    state: r["school.state"],
+    city: r["school.city"],
+    ownership: r["school.ownership"],
+    tuition_in_state: r["latest.cost.tuition.in_state"],
+    tuition_out_of_state: r["latest.cost.tuition.out_of_state"],
+    avg_net_price_public: r["latest.cost.avg_net_price.public"],
+    avg_net_price_private: r["latest.cost.avg_net_price.private"],
+    median_earnings_10yr: r["latest.earnings.10_yrs_after_entry.median"],
+    median_debt: r["latest.aid.median_debt.completers.overall"],
+    completion_rate: r["latest.completion.rate_suppressed.overall"],
+    student_size: r["latest.student.size"],
+    admission_rate: r["latest.admissions.admission_rate.overall"],
+    sat_avg: r["latest.admissions.sat_scores.average.overall"],
+  }));
+  return { count: results.length, schools: results };
+}
+
+async function getSchoolDetail(input: any) {
+  const params = new URLSearchParams({
+    api_key: SCORECARD_KEY ?? "",
+    fields: [
+      "id",
+      "school.name",
+      "school.state",
+      "school.city",
+      "school.school_url",
+      "school.ownership",
+      "latest.cost.tuition.in_state",
+      "latest.cost.tuition.out_of_state",
+      "latest.cost.avg_net_price.public",
+      "latest.cost.avg_net_price.private",
+      "latest.earnings.10_yrs_after_entry.median",
+      "latest.admissions.admission_rate.overall",
+      "latest.admissions.sat_scores.average.overall",
+      "latest.student.size",
+      "latest.completion.rate_suppressed.overall",
+      "latest.programs.cip_4_digit",
+    ].join(","),
+    per_page: "1",
+  });
+  if (input.school_id) params.set("id", String(input.school_id));
+  else if (input.school_name) params.set("school.name", input.school_name);
+  else return { error: "Provide school_name or school_id" };
+
+  const res = await fetch(`${SCORECARD_BASE}?${params.toString()}`);
+  if (!res.ok) return { error: `Scorecard detail failed: ${res.status}` };
+  const json = await res.json();
+  const r = json.results?.[0];
+  if (!r) return { error: "School not found" };
+  const programs = (r["latest.programs.cip_4_digit"] ?? [])
+    .slice(0, 20)
+    .map((p: any) => p.title)
+    .filter(Boolean);
+  return { school: r, top_programs: programs };
+}
+
+function checkFinancialAid(input: any) {
+  const isUS = input.nationality === "United States";
+  const eligible = SCHOLARSHIPS.filter((s) => {
+    if (!isUS && !s.intl_eligible) return false;
+    if (s.min_gpa && (input.gpa ?? 0) < s.min_gpa) return false;
+    if (s.min_sat && (input.sat ?? 0) < s.min_sat) return false;
+    if (s.fields && input.field_of_study && !s.fields.includes(input.field_of_study)) return false;
+    return true;
+  });
+  return {
+    nationality: input.nationality,
+    eligible_count: eligible.length,
+    scholarships: eligible.map((s) => ({
+      name: s.name,
+      amount: s.amount,
+      notes: s.notes,
+    })),
+  };
+}
+
+function analyzeAdmissionChance(input: any) {
+  const base = input.admission_rate ?? 0.5;
+  const satGap = (input.school_sat_avg ?? 1200) - (input.student_sat ?? 1200);
+  let factor = 1.0;
+  if (input.student_sat >= (input.school_sat_avg ?? 0)) factor *= 1.5;
+  else if (satGap <= 100) factor *= 1.0;
+  else factor *= 0.5;
+
+  const gpa = input.student_gpa ?? 0;
+  if (gpa >= 3.9) factor *= 1.2;
+  else if (gpa >= 3.5) factor *= 1.05;
+  else if (gpa >= 3.0) factor *= 0.9;
+  else factor *= 0.7;
+
+  const probability = Math.min(base * factor, 0.95);
+  let category: "Reach" | "Target" | "Safety";
+  if (probability < 0.25) category = "Reach";
+  else if (probability < 0.6) category = "Target";
+  else category = "Safety";
+
+  return {
+    school_name: input.school_name,
+    base_admission_rate: base,
+    probability: Number(probability.toFixed(3)),
+    category,
+    summary: `${input.school_name}: ${category} (${Math.round(probability * 100)}%)`,
+  };
+}
+
+function calculateCostByNationality(input: any) {
+  const isUS = input.nationality === "United States";
+  const sameState = isUS && input.home_state && input.school_state &&
+    input.home_state.toLowerCase().includes((input.school_state ?? "").toLowerCase());
+  const isPublic = input.ownership === 1;
+
+  let tuition = 0;
+  let netPrice = 0;
+  let notes = "";
+
+  if (isUS && sameState) {
+    tuition = input.tuition_in_state ?? input.tuition_out_of_state ?? 0;
+    netPrice = (isPublic ? input.avg_net_price_public : input.avg_net_price_private) ?? tuition;
+    notes = "U.S. resident, in-state tuition with federal aid eligibility.";
+  } else if (isUS) {
+    tuition = input.tuition_out_of_state ?? input.tuition_in_state ?? 0;
+    netPrice = (isPublic ? input.avg_net_price_public : input.avg_net_price_private) ?? tuition;
+    notes = "U.S. resident, out-of-state tuition.";
+  } else {
+    tuition = input.tuition_out_of_state ?? input.tuition_in_state ?? 0;
+    const gpa = input.gpa ?? 0;
+    const sat = input.sat ?? 0;
+    let discount = 0.05;
+    if (gpa >= 3.9 && sat >= 1500) discount = 0.25;
+    else if (gpa >= 3.5 && sat >= 1300) discount = 0.15;
+    else discount = 0.08;
+    if (input.need_blind_intl) discount += 0.15;
+    netPrice = Math.round(tuition * (1 - discount));
+    notes = `International student, est. ${Math.round(discount * 100)}% merit/aid discount applied.`;
+  }
+
+  return {
+    school_name: input.school_name,
+    nationality: input.nationality,
+    sticker_tuition: tuition,
+    estimated_annual_cost: netPrice,
+    notes,
+  };
+}
+
+function rankAndRecommend(input: any) {
+  const cands: any[] = input.candidates ?? [];
+  const w = input.student_profile?.weights ?? {};
+  const totalW = (w.cost ?? 3) + (w.employment ?? 3) + (w.prestige ?? 3) + (w.admission ?? 3) || 12;
+  const wCost = (w.cost ?? 3) / totalW;
+  const wEmp = (w.employment ?? 3) / totalW;
+  const wAdm = (w.admission ?? 3) / totalW;
+  const wPrestige = (w.prestige ?? 3) / totalW;
+
+  const budget = input.student_profile?.budget ?? 40000;
+
+  const scored = cands.map((c) => {
+    const costScore = c.estimated_annual_cost
+      ? Math.max(0, 1 - Math.max(0, c.estimated_annual_cost - budget) / Math.max(budget, 10000))
+      : 0.5;
+    const empScore = c.median_earnings_10yr
+      ? Math.min(c.median_earnings_10yr / 100000, 1)
+      : 0.5;
+    const admScore = c.admission_probability ?? 0.5;
+    const prestigeScore = c.completion_rate ?? 0.5;
+
+    const score =
+      costScore * 0.3 + empScore * 0.25 + admScore * 0.25 + prestigeScore * 0.2;
+    // Reweight by user weights (averaged with equal weighting)
+    const userScore =
+      costScore * wCost + empScore * wEmp + admScore * wAdm + prestigeScore * wPrestige;
+    const finalScore = (score + userScore) / 2;
+
+    return { ...c, score: Number(finalScore.toFixed(3)) };
+  });
+
+  scored.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  return { top_5: scored.slice(0, 5) };
+}
+
+async function runTool(name: string, input: any) {
+  switch (name) {
+    case "search_candidate_schools":
+      return await searchCandidateSchools(input);
+    case "get_school_detail":
+      return await getSchoolDetail(input);
+    case "check_financial_aid":
+      return checkFinancialAid(input);
+    case "analyze_admission_chance":
+      return analyzeAdmissionChance(input);
+    case "calculate_cost_by_nationality":
+      return calculateCostByNationality(input);
+    case "rank_and_recommend":
+      return rankAndRecommend(input);
+    default:
+      return { error: `Unknown tool ${name}` };
+  }
+}
+
+// ---------- Anthropic call ----------
+async function callAnthropic(messages: any[]) {
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: {
+      "x-api-key": ANTHROPIC_API_KEY ?? "",
+      "anthropic-version": "2023-06-01",
+      "content-type": "application/json",
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      max_tokens: 2048,
+      system: SYSTEM_PROMPT,
+      tools: TOOLS,
+      messages,
+    }),
+  });
+  if (!res.ok) {
+    const txt = await res.text();
+    throw new Error(`Anthropic ${res.status}: ${txt.slice(0, 300)}`);
+  }
+  return await res.json();
+}
+
+// ---------- Handler ----------
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+
+  try {
+    if (!ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not configured");
+    if (!SCORECARD_KEY) throw new Error("COLLEGE_SCORECARD_API_KEY is not configured");
+
+    const body = await req.json();
+    const userMessage = String(body.message ?? "").slice(0, 4000);
+    const chatHistory = Array.isArray(body.chat_history) ? body.chat_history : [];
+    const profile = body.student_profile ?? {};
+
+    if (!userMessage) {
+      return new Response(JSON.stringify({ error: "message is required" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    // Build the conversation with profile context as the first user turn nuance
+    const profileBlurb = `\n\n[Student profile JSON for tools: ${JSON.stringify(profile)}]`;
+    const messages: any[] = [
+      ...chatHistory
+        .filter((m: any) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string")
+        .map((m: any) => ({ role: m.role, content: m.content })),
+      { role: "user", content: userMessage + profileBlurb },
+    ];
+
+    const stream = new ReadableStream({
+      async start(controller) {
+        const enc = new TextEncoder();
+        const send = (event: any) =>
+          controller.enqueue(enc.encode(`data: ${JSON.stringify(event)}\n\n`));
+
+        try {
+          send({ type: "thinking", content: "Analyzing your profile…" });
+
+          let safety = 0;
+          while (safety < 8) {
+            safety++;
+            const resp = await callAnthropic(messages);
+            const content = resp.content ?? [];
+
+            // Collect any text deltas as "thinking" chunks
+            const textParts = content.filter((b: any) => b.type === "text");
+            for (const t of textParts) {
+              if (t.text?.trim()) send({ type: "thinking", content: t.text });
+            }
+
+            const toolUses = content.filter((b: any) => b.type === "tool_use");
+
+            if (resp.stop_reason === "end_turn" || toolUses.length === 0) {
+              const finalText = textParts.map((t: any) => t.text).join("\n").trim() ||
+                "I've finished analyzing — see your Top 5 results.";
+              send({ type: "final", content: finalText });
+              break;
+            }
+
+            // Push the assistant turn (with tool_use blocks) into the message history
+            messages.push({ role: "assistant", content });
+
+            const toolResults: any[] = [];
+            for (const tu of toolUses) {
+              send({
+                type: "tool_call",
+                tool_name: tu.name,
+                tool_input: tu.input,
+                tool_use_id: tu.id,
+              });
+              let result;
+              try {
+                result = await runTool(tu.name, tu.input ?? {});
+              } catch (e) {
+                result = { error: e instanceof Error ? e.message : String(e) };
+              }
+              send({
+                type: "tool_result",
+                tool_name: tu.name,
+                tool_use_id: tu.id,
+                result,
+              });
+              toolResults.push({
+                type: "tool_result",
+                tool_use_id: tu.id,
+                content: JSON.stringify(result).slice(0, 12000),
+              });
+            }
+
+            messages.push({ role: "user", content: toolResults });
+          }
+
+          if (safety >= 8) {
+            send({
+              type: "final",
+              content:
+                "I had to stop the analysis early after several tool rounds. Please refine your question and try again.",
+            });
+          }
+        } catch (err) {
+          console.error("agent loop error", err);
+          send({
+            type: "error",
+            content: err instanceof Error ? err.message : "Unknown error",
+          });
+        } finally {
+          controller.enqueue(enc.encode(`data: [DONE]\n\n`));
+          controller.close();
+        }
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        ...corsHeaders,
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache",
+        Connection: "keep-alive",
+      },
+    });
+  } catch (err) {
+    console.error("agent-chat error", err);
+    return new Response(
+      JSON.stringify({ error: err instanceof Error ? err.message : "Unknown error" }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+});
