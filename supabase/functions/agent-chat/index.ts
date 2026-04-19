@@ -457,13 +457,32 @@ async function callAnthropic(messages: any[], anthropicKey: string) {
 }
 
 // ---------- Handler ----------
-Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
+serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  const anthropicKey = Deno.env.get("ANTHROPIC_API_KEY");
+  const scorecardKey = Deno.env.get("COLLEGE_SCORECARD_API_KEY");
+
+  console.log("ANTHROPIC_API_KEY present:", !!anthropicKey, "length:", anthropicKey?.length);
+  console.log("SCORECARD_KEY present:", !!scorecardKey);
+
+  if (!anthropicKey) {
+    return new Response(
+      JSON.stringify({ error: "ANTHROPIC_API_KEY not found in environment" }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
+
+  if (!scorecardKey) {
+    return new Response(
+      JSON.stringify({ error: "COLLEGE_SCORECARD_API_KEY not found in environment" }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
+  }
 
   try {
-    if (!ANTHROPIC_API_KEY) throw new Error("ANTHROPIC_API_KEY is not configured");
-    if (!SCORECARD_KEY) throw new Error("COLLEGE_SCORECARD_API_KEY is not configured");
-
     const body = await req.json();
     const userMessage = String(body.message ?? "").slice(0, 4000);
     const chatHistory = Array.isArray(body.chat_history) ? body.chat_history : [];
@@ -476,7 +495,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Build the conversation with profile context as the first user turn nuance
     const profileBlurb = `\n\n[Student profile JSON for tools: ${JSON.stringify(profile)}]`;
     const messages: any[] = [
       ...chatHistory
@@ -488,8 +506,7 @@ Deno.serve(async (req) => {
     const stream = new ReadableStream({
       async start(controller) {
         const enc = new TextEncoder();
-        const send = (event: any) =>
-          controller.enqueue(enc.encode(`data: ${JSON.stringify(event)}\n\n`));
+        const send = (event: any) => controller.enqueue(enc.encode(`data: ${JSON.stringify(event)}\n\n`));
 
         try {
           send({ type: "thinking", content: "Analyzing your profile…" });
@@ -497,11 +514,10 @@ Deno.serve(async (req) => {
           let safety = 0;
           while (safety < 8) {
             safety++;
-            const resp = await callAnthropic(messages);
+            const resp = await callAnthropic(messages, anthropicKey);
             const content = resp.content ?? [];
-
-            // Collect any text deltas as "thinking" chunks
             const textParts = content.filter((b: any) => b.type === "text");
+
             for (const t of textParts) {
               if (t.text?.trim()) send({ type: "thinking", content: t.text });
             }
@@ -509,13 +525,11 @@ Deno.serve(async (req) => {
             const toolUses = content.filter((b: any) => b.type === "tool_use");
 
             if (resp.stop_reason === "end_turn" || toolUses.length === 0) {
-              const finalText = textParts.map((t: any) => t.text).join("\n").trim() ||
-                "I've finished analyzing — see your Top 5 results.";
+              const finalText = textParts.map((t: any) => t.text).join("\n").trim() || "I've finished analyzing — see your Top 5 results.";
               send({ type: "final", content: finalText });
               break;
             }
 
-            // Push the assistant turn (with tool_use blocks) into the message history
             messages.push({ role: "assistant", content });
 
             const toolResults: any[] = [];
@@ -526,18 +540,21 @@ Deno.serve(async (req) => {
                 tool_input: tu.input,
                 tool_use_id: tu.id,
               });
+
               let result;
               try {
-                result = await runTool(tu.name, tu.input ?? {});
+                result = await runTool(tu.name, tu.input ?? {}, scorecardKey);
               } catch (e) {
                 result = { error: e instanceof Error ? e.message : String(e) };
               }
+
               send({
                 type: "tool_result",
                 tool_name: tu.name,
                 tool_use_id: tu.id,
                 result,
               });
+
               toolResults.push({
                 type: "tool_result",
                 tool_use_id: tu.id,
@@ -551,18 +568,14 @@ Deno.serve(async (req) => {
           if (safety >= 8) {
             send({
               type: "final",
-              content:
-                "I had to stop the analysis early after several tool rounds. Please refine your question and try again.",
+              content: "I had to stop the analysis early after several tool rounds. Please refine your question and try again.",
             });
           }
         } catch (err) {
           console.error("agent loop error", err);
-          send({
-            type: "error",
-            content: err instanceof Error ? err.message : "Unknown error",
-          });
+          send({ type: "error", content: err instanceof Error ? err.message : "Unknown error" });
         } finally {
-          controller.enqueue(enc.encode(`data: [DONE]\n\n`));
+          controller.enqueue(enc.encode("data: [DONE]\n\n"));
           controller.close();
         }
       },
