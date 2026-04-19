@@ -1,17 +1,13 @@
 // Anthropic-powered College Match agent with tool use, streamed via SSE.
 // deno-lint-ignore-file no-explicit-any
 
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers":
-    "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
 
-const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY")?.trim();
-const SCORECARD_KEY = Deno.env.get("COLLEGE_SCORECARD_API_KEY")?.trim();
-
-console.log("ANTHROPIC_API_KEY present:", !!ANTHROPIC_API_KEY, "length:", ANTHROPIC_API_KEY?.length, "prefix:", ANTHROPIC_API_KEY?.slice(0, 7));
-console.log("COLLEGE_SCORECARD_API_KEY present:", !!SCORECARD_KEY, "length:", SCORECARD_KEY?.length);
 const SCORECARD_BASE = "https://api.data.gov/ed/collegescorecard/v1/schools";
 
 const MODEL = "claude-sonnet-4-20250514";
@@ -194,7 +190,7 @@ const TOOLS = [
 ];
 
 // ---------- Tool implementations ----------
-async function searchCandidateSchools(input: any) {
+async function searchCandidateSchools(input: any, scorecardKey: string) {
   const cip = FIELD_TO_CIP[input.field_of_study] ?? null;
   const max = Math.min(Math.max(input.max_results ?? 18, 5), 25);
   const fields = [
@@ -216,7 +212,7 @@ async function searchCandidateSchools(input: any) {
   ].join(",");
 
   const params = new URLSearchParams({
-    api_key: SCORECARD_KEY ?? "",
+    api_key: scorecardKey,
     fields,
     "school.operating": "1",
     "school.degrees_awarded.predominant": "3", // bachelor's predominant
@@ -253,9 +249,9 @@ async function searchCandidateSchools(input: any) {
   return { count: results.length, schools: results };
 }
 
-async function getSchoolDetail(input: any) {
+async function getSchoolDetail(input: any, scorecardKey: string) {
   const params = new URLSearchParams({
-    api_key: SCORECARD_KEY ?? "",
+    api_key: scorecardKey,
     fields: [
       "id",
       "school.name",
