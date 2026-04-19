@@ -7,8 +7,11 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
-const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY");
-const SCORECARD_KEY = Deno.env.get("COLLEGE_SCORECARD_API_KEY");
+const ANTHROPIC_API_KEY = Deno.env.get("ANTHROPIC_API_KEY")?.trim();
+const SCORECARD_KEY = Deno.env.get("COLLEGE_SCORECARD_API_KEY")?.trim();
+
+console.log("ANTHROPIC_API_KEY present:", !!ANTHROPIC_API_KEY, "length:", ANTHROPIC_API_KEY?.length, "prefix:", ANTHROPIC_API_KEY?.slice(0, 7));
+console.log("COLLEGE_SCORECARD_API_KEY present:", !!SCORECARD_KEY, "length:", SCORECARD_KEY?.length);
 const SCORECARD_BASE = "https://api.data.gov/ed/collegescorecard/v1/schools";
 
 const MODEL = "claude-sonnet-4-20250514";
