@@ -412,12 +412,12 @@ function rankAndRecommend(input: any) {
   return { top_5: scored.slice(0, 5) };
 }
 
-async function runTool(name: string, input: any) {
+async function runTool(name: string, input: any, scorecardKey: string) {
   switch (name) {
     case "search_candidate_schools":
-      return await searchCandidateSchools(input);
+      return await searchCandidateSchools(input, scorecardKey);
     case "get_school_detail":
-      return await getSchoolDetail(input);
+      return await getSchoolDetail(input, scorecardKey);
     case "check_financial_aid":
       return checkFinancialAid(input);
     case "analyze_admission_chance":
@@ -432,27 +432,28 @@ async function runTool(name: string, input: any) {
 }
 
 // ---------- Anthropic call ----------
-async function callAnthropic(messages: any[]) {
-  const res = await fetch("https://api.anthropic.com/v1/messages", {
+async function callAnthropic(messages: any[], anthropicKey: string) {
+  const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
-      "x-api-key": ANTHROPIC_API_KEY ?? "",
+      "Content-Type": "application/json",
+      "x-api-key": anthropicKey,
       "anthropic-version": "2023-06-01",
-      "content-type": "application/json",
     },
     body: JSON.stringify({
       model: MODEL,
-      max_tokens: 2048,
+      max_tokens: 4096,
       system: SYSTEM_PROMPT,
       tools: TOOLS,
       messages,
     }),
   });
-  if (!res.ok) {
-    const txt = await res.text();
-    throw new Error(`Anthropic ${res.status}: ${txt.slice(0, 300)}`);
+  if (!response.ok) {
+    const errorText = await response.text();
+    console.log("Anthropic API error:", response.status, errorText);
+    throw new Error(`Anthropic API error: ${response.status} ${errorText.slice(0, 300)}`);
   }
-  return await res.json();
+  return await response.json();
 }
 
 // ---------- Handler ----------
