@@ -111,7 +111,12 @@ const MatchInner = () => {
         </section>
         {showResults && (
           <aside className="overflow-hidden">
-            <ResultsPanel topFive={topFive} onClose={() => setShowResults(false)} />
+            <ResultsPanel
+              topFive={topFive}
+              onClose={() => setShowResults(false)}
+              onNewSearch={handleNewSearch}
+              onAskFollowUp={handleAskFollowUp}
+            />
           </aside>
         )}
       </div>
