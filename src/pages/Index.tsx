@@ -38,16 +38,16 @@ const Index = () => {
 
         <div className="relative max-w-5xl mx-auto px-6 text-center pt-24 pb-16">
           <h1 className="font-display text-5xl md:text-7xl font-bold text-white leading-tight animate-fade-up">
-            Find Your Perfect <br className="hidden md:block" />
+            Dear Future Me, <br className="hidden md:block" />
             <span className="bg-gradient-to-r from-teal-light to-gold bg-clip-text text-transparent">
-              U.S. University
+              I found the perfect university.
             </span>
           </h1>
           <p
             className="mt-6 text-lg md:text-xl text-white/80 max-w-2xl mx-auto animate-fade-up"
             style={{ animationDelay: "150ms" }}
           >
-            AI-powered matching based on your GPA, SAT, budget, and nationality.
+            Tell us your story. We'll find the 5 schools worth applying to.
           </p>
 
           <div
@@ -111,8 +111,8 @@ const Index = () => {
       {/* Footer */}
       <footer className="border-t border-border py-8 px-6 bg-background">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-sm text-muted-foreground">
-          <p>Powered by College Scorecard (U.S. Dept. of Education)</p>
-          <p className="opacity-70">✦ Built with Anthropic Claude</p>
+          <p>DearUni — Powered by College Scorecard & Claude AI</p>
+          <p className="opacity-70">✦ Made with love for students everywhere</p>
         </div>
       </footer>
     </div>
