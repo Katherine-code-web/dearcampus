@@ -323,21 +323,39 @@ async function getSchoolDetail(input: any, scorecardKey: string) {
 
 function checkFinancialAid(input: any) {
   const isUS = input.nationality === "United States";
+  const gpa = input.gpa ?? null;
+  const sat = input.sat ?? null;
+
   const eligible = SCHOLARSHIPS.filter((s) => {
+    // Filter by nationality eligibility
     if (!isUS && !s.intl_eligible) return false;
-    if (s.min_gpa && (input.gpa ?? 0) < s.min_gpa) return false;
-    if (s.min_sat && (input.sat ?? 0) < s.min_sat) return false;
+
+    // Only apply GPA filter if student provided GPA AND scholarship has minimum
+    if (s.min_gpa && gpa !== null && gpa < s.min_gpa) return false;
+
+    // Same for SAT
+    if (s.min_sat && sat !== null && sat < s.min_sat) return false;
+
+    // Field filter: only exclude if both are specified and don't match
     if (s.fields && input.field_of_study && !s.fields.includes(input.field_of_study)) return false;
+
     return true;
   });
   return {
     nationality: input.nationality,
+    is_us_citizen: isUS,
+    federal_aid_eligible: isUS,
     eligible_count: eligible.length,
     scholarships: eligible.map((s) => ({
       name: s.name,
       amount: s.amount,
       notes: s.notes,
+      min_gpa: s.min_gpa ?? "None",
+      min_sat: s.min_sat ?? "None",
     })),
+    tip: isUS
+      ? "As a U.S. citizen, you qualify for FAFSA, federal loans, and work-study in addition to these scholarships."
+      : "As an international student, focus on merit-based and institutional aid. Some top schools (Harvard, MIT, Yale, Princeton, Amherst) offer need-blind admission for internationals.",
   };
 }
 
