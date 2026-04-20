@@ -24,7 +24,7 @@ EFFICIENT WORKFLOW — complete this in as few tool rounds as possible:
 Step 1: Call search_candidate_schools ONCE with the student's field.
         This returns ~18 schools with tuition, earnings, admission rate, and SAT data.
 
-Step 2: Call check_financial_aid ONCE to find eligible scholarships.
+Step 2: Call check_financial_aid ONCE with nationality, gpa, sat, and field_of_study to find eligible scholarships.
 
 Step 3: You already have admission_rate, sat_avg from Step 1 results.
         Call analyze_admission_chance for your top 6-8 candidate schools
