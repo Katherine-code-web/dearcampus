@@ -24,17 +24,16 @@ const categoryColor = (cat?: string) => {
   return { bg: "#f1f5f9", color: "#475569" };
 };
 
-function getAnimal(earnings?: number, cost?: number) {
-  if (!earnings || !cost || cost === 0)
-    return { emoji: "🐾", name: "Mystery", title: "DATA UNKNOWN", color: "#999", bg: "#F5F5F5", score: 0 };
-  const score = earnings / cost;
-  if (score >= 6)
-    return { emoji: "🐯", name: "Tiger", title: "TOP PREDATOR", color: "#FF8C42", bg: "#FFF3E4", score };
-  if (score >= 4)
-    return { emoji: "🦊", name: "Fox", title: "SMART HUSTLER", color: "#E8503A", bg: "#FFEEE8", score };
-  if (score >= 2)
-    return { emoji: "🐨", name: "Koala", title: "CHILL & STEADY", color: "#7B8FA1", bg: "#EEF2F5", score };
-  return { emoji: "🦥", name: "Sloth", title: "TAKE IT SLOW", color: "#8B6F47", bg: "#F5EDE0", score };
+function getAnimal(ratio?: number) {
+  if (!ratio || ratio <= 0)
+    return { emoji: "🐾", name: "Mystery", title: "DATA UNKNOWN", color: "#999", bg: "#F5F5F5", valueRatio: 0 };
+  if (ratio >= 6)
+    return { emoji: "🐯", name: "Tiger", title: "TOP PREDATOR", color: "#FF8C42", bg: "#FFF3E4", valueRatio: ratio };
+  if (ratio >= 4)
+    return { emoji: "🦊", name: "Fox", title: "SMART HUSTLER", color: "#E8503A", bg: "#FFEEE8", valueRatio: ratio };
+  if (ratio >= 2)
+    return { emoji: "🐨", name: "Koala", title: "CHILL & STEADY", color: "#7B8FA1", bg: "#EEF2F5", valueRatio: ratio };
+  return { emoji: "🦥", name: "Sloth", title: "TAKE IT SLOW", color: "#8B6F47", bg: "#F5EDE0", valueRatio: ratio };
 }
 
 const SchoolCard = ({ school, index }: { school: TopFiveSchool; index: number }) => {
@@ -52,7 +51,11 @@ const SchoolCard = ({ school, index }: { school: TopFiveSchool; index: number })
 
   const score = school.score ?? 0;
   const scoreColor = score >= 7 ? "#0d9488" : score >= 5 ? "#f59e0b" : "#ef4444";
-  const animal = getAnimal(school.median_earnings_10yr, school.estimated_annual_cost);
+  const animal = getAnimal(
+    school.median_earnings_10yr && school.estimated_annual_cost
+      ? school.median_earnings_10yr / school.estimated_annual_cost
+      : undefined
+  );
   const cat = categoryColor(school.admission_category);
   const ap = school.admission_probability ?? 0;
   const apColor = ap >= 0.6 ? "#16a34a" : ap >= 0.25 ? "#d97706" : "#dc2626";
