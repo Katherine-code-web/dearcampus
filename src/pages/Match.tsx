@@ -21,6 +21,21 @@ const MatchInner = () => {
     sendMessage,
   } = useAgentChat();
 
+  const handleNewSearch = () => {
+    if (confirm("Start a new search? This will reload the page and clear your chat.")) {
+      window.location.reload();
+    }
+  };
+
+  const handleAskFollowUp = () => {
+    setResultsSheetOpen(false);
+    setTimeout(() => {
+      const input = document.querySelector<HTMLTextAreaElement>('textarea, input[type="text"]');
+      input?.focus();
+      input?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 100);
+  };
+
   const [showResults, setShowResults] = useState(false);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [resultsSheetOpen, setResultsSheetOpen] = useState(false);
@@ -66,6 +81,8 @@ const MatchInner = () => {
               <ResultsPanel
                 topFive={topFive}
                 onClose={() => setResultsSheetOpen(false)}
+                onNewSearch={handleNewSearch}
+                onAskFollowUp={handleAskFollowUp}
               />
             </SheetContent>
           </Sheet>
@@ -94,7 +111,12 @@ const MatchInner = () => {
         </section>
         {showResults && (
           <aside className="overflow-hidden">
-            <ResultsPanel topFive={topFive} onClose={() => setShowResults(false)} />
+            <ResultsPanel
+              topFive={topFive}
+              onClose={() => setShowResults(false)}
+              onNewSearch={handleNewSearch}
+              onAskFollowUp={handleAskFollowUp}
+            />
           </aside>
         )}
       </div>
