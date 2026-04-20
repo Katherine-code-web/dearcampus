@@ -246,11 +246,12 @@ async function searchCandidateSchools(input: any, scorecardKey: string) {
     "school.degrees_awarded.predominant": "3",
     "latest.student.size__range": "200..",
     per_page: String(max),
-    _sort: "latest.earnings.10_yrs_after_entry.median:desc",
+    _sort: "latest.completion.rate_suppressed.overall:desc",
   });
   if (cip) {
     const lo = parseInt(cip) * 100;
     const hi = lo + 99;
+    console.log(`CIP filter: ${input.field_of_study} → code range ${lo}..${hi}`);
     params.set("latest.programs.cip_4_digit.code__range", `${lo}..${hi}`);
   }
   if (input.state) params.set("school.state", input.state);
