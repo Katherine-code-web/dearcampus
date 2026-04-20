@@ -485,7 +485,7 @@ function rankAndRecommend(input: any) {
       costScore * wCost + empScore * wEmp + admScore * wAdm + prestigeScore * wPrestige;
     const finalScore = (score + userScore) / 2;
 
-    return { ...c, score: Number(finalScore.toFixed(3)) };
+    return { ...c, score: Number((finalScore * 10).toFixed(1)) };
   });
 
   scored.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
