@@ -81,6 +81,8 @@ const MatchInner = () => {
               <ResultsPanel
                 topFive={topFive}
                 onClose={() => setResultsSheetOpen(false)}
+                onNewSearch={handleNewSearch}
+                onAskFollowUp={handleAskFollowUp}
               />
             </SheetContent>
           </Sheet>
