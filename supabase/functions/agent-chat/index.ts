@@ -51,7 +51,12 @@ CRITICAL EFFICIENCY RULES:
 - Aim to finish in 4-5 rounds total, not 10+.
 - The search results already contain tuition_in_state, tuition_out_of_state,
   avg_net_price_public, avg_net_price_private, admission_rate, sat_avg —
-  pass these directly to the cost and admission tools.`;
+  pass these directly to the cost and admission tools.
+
+IMPORTANT VALIDATION:
+- After searching, verify the results match the student's field. If the student wants Business but results include pharmacy or nursing schools, those are wrong — re-search or filter them out.
+- Pharmacy schools (MCPHS, Albany Pharmacy, etc.) should NEVER appear in Business/CS/Engineering recommendations.
+- If a school name contains 'Pharmacy', 'Dental', 'Medical' and the student's field is not health-related, skip that school.`;
 
 // ---------- CIP code mapping ----------
 const FIELD_TO_CIP: Record<string, string> = {
