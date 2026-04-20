@@ -375,7 +375,7 @@ const ResultsPanel = ({ topFive, onClose, onNewSearch, onAskFollowUp }: Props) =
     <div className="h-full flex flex-col bg-card border-l border-border animate-fade-in">
       <div className="p-5 border-b border-border flex items-center justify-between">
         <h2 className="font-display text-xl font-bold text-foreground">
-          🏆 Your Top 5 Matches
+          🎓 Your Perfect 5 Matches
         </h2>
         <Button variant="ghost" size="icon" onClick={onClose}>
           <X className="h-5 w-5" />

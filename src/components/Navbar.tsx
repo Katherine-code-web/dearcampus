@@ -29,7 +29,7 @@ const Navbar = () => {
             isLanding ? "text-white" : "text-foreground"
           )}
         >
-          🎯 CollegeMatch
+          ✉️ DearUni
         </Link>
         <div className="flex items-center gap-8">
           <NavLink to="/" end className={linkClass}>

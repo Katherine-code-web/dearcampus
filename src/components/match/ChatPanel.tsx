@@ -47,9 +47,9 @@ const ChatPanel = ({
         <div className="max-w-3xl mx-auto space-y-4">
           {messages.length === 0 && (
             <div className="text-center py-12">
-              <div className="text-5xl mb-4">🎓</div>
+              <div className="text-5xl mb-4">✉️</div>
               <h2 className="font-display text-2xl font-bold text-foreground mb-2">
-                Hi! I'm your College Match Agent.
+                Hi! I'm your DearUni guide.
               </h2>
               <p className="text-muted-foreground max-w-md mx-auto">
                 Fill in your profile on the left and hit{" "}
@@ -87,7 +87,7 @@ const ChatPanel = ({
               }}
               rows={1}
               disabled={limitReached}
-              placeholder="Tell me about yourself — nationality, GPA, SAT, budget, field…"
+              placeholder="Tell me about yourself — where you're from, your GPA, SAT, budget, and what you want to study..."
               className="flex-1 resize-none rounded-xl border border-input bg-background px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-teal/30 focus:border-teal max-h-32 disabled:opacity-50"
             />
             <Button
@@ -125,10 +125,10 @@ const MessageBubble = ({ message }: { message: ChatMessage }) => {
   }
 
   return (
-    <div className="flex gap-3 animate-fade-up">
-      <div className="h-8 w-8 rounded-full gradient-teal flex items-center justify-center text-sm shrink-0 shadow-sm">
-        🎯
-      </div>
+      <div className="flex gap-3 animate-fade-up">
+        <div className="h-8 w-8 rounded-full gradient-teal flex items-center justify-center text-sm shrink-0 shadow-sm">
+          ✉️
+        </div>
       <div className="flex-1 min-w-0 space-y-2">
         {/* Tool call chips */}
         {(message.tools ?? []).map((t) => (
