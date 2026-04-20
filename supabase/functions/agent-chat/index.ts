@@ -56,7 +56,17 @@ CRITICAL EFFICIENCY RULES:
 IMPORTANT VALIDATION:
 - After searching, verify the results match the student's field. If the student wants Business but results include pharmacy or nursing schools, those are wrong — re-search or filter them out.
 - Pharmacy schools (MCPHS, Albany Pharmacy, etc.) should NEVER appear in Business/CS/Engineering recommendations.
-- If a school name contains 'Pharmacy', 'Dental', 'Medical' and the student's field is not health-related, skip that school.`;
+- If a school name contains 'Pharmacy', 'Dental', 'Medical' and the student's field is not health-related, skip that school.
+
+RECOMMENDATION BALANCE RULES (CRITICAL):
+- Your Top 5 MUST include a mix of admission categories:
+  * At most 2 Reach schools (admission probability < 25%)
+  * At least 1-2 Target schools (admission probability 25-60%)
+  * At least 1 Safety school (admission probability > 60%)
+- If ALL candidates from search are Reach for this student, do a SECOND search with higher acceptance rate schools. Look for schools with admission rates above 40%.
+- Budget compliance: At least 3 of the Top 5 should be within the student's stated budget. Flag any school that exceeds budget.
+- For international students with GPA below 3.5, prioritize schools with admission rates above 30% as the core of recommendations. Still include 1-2 aspirational Reach schools, but be honest.
+- Never recommend 5 Reach schools. That sets unrealistic expectations.`;
 
 // ---------- CIP code mapping ----------
 const FIELD_TO_CIP: Record<string, string> = {
