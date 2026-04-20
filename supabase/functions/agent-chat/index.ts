@@ -112,6 +112,11 @@ const SCHOLARSHIPS: Scholarship[] = [
   { name: "Gates Scholarship", amount: "Full cost of attendance", intl_eligible: false, min_gpa: 3.3, notes: "Minority U.S. students with financial need." },
   { name: "Jack Kent Cooke Foundation", amount: "Up to $55,000/yr", intl_eligible: false, min_gpa: 3.5, min_sat: 1200, notes: "High-achieving U.S. students with financial need." },
   { name: "STEM Department Merit Awards", amount: "$5,000 - $25,000/yr", intl_eligible: true, min_gpa: 3.6, min_sat: 1350, fields: ["Computer Science & IT", "Engineering", "Mathematics & Statistics", "Physical Sciences"], notes: "Common at large public + private STEM-heavy universities." },
+  { name: "Bentley University International Scholars", amount: "$15,000 - $30,000/yr", intl_eligible: true, min_gpa: 3.0, fields: ["Business/Management & MBA"], notes: "Merit-based for international business students." },
+  { name: "Santa Clara University Global Scholarship", amount: "$10,000 - $25,000/yr", intl_eligible: true, min_gpa: 3.0, fields: ["Business/Management & MBA", "Engineering", "Computer Science & IT"], notes: "Merit scholarship for international undergrads." },
+  { name: "University of Alabama International Merit Award", amount: "$10,000 - $28,000/yr", intl_eligible: true, min_gpa: 3.0, min_sat: 1200, notes: "One of the most generous merit awards for international students at a public university." },
+  { name: "Illinois State University International Awards", amount: "$2,000 - $10,000/yr", intl_eligible: true, min_gpa: 2.8, notes: "Automatic merit awards based on GPA for international students." },
+  { name: "Clark University LEEP Scholarship", amount: "$15,000 - $25,000/yr", intl_eligible: true, min_gpa: 3.2, notes: "Guaranteed scholarship for admitted international students plus free Master's year." },
 ];
 
 // ---------- Tools schema ----------
