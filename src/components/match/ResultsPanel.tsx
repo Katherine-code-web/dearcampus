@@ -159,7 +159,7 @@ const SchoolCard = ({ school, index }: { school: TopFiveSchool; index: number })
               background: animal.bg,
               border: `1px solid ${animal.color}33`,
             }}
-            title={`CP Value: ${animal.score.toFixed(2)}`}
+            title={`CP Value: ${animal.valueRatio.toFixed(2)}`}
           >
             <span style={{ fontSize: 16 }}>{animal.emoji}</span>
             <div>
@@ -327,7 +327,11 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
               </Row>
               <Row label="CP Value">
                 {schools.map((s, i) => {
-                  const a = getAnimal(s.median_earnings_10yr, s.estimated_annual_cost);
+                  const a = getAnimal(
+                    s.median_earnings_10yr && s.estimated_annual_cost
+                      ? s.median_earnings_10yr / s.estimated_annual_cost
+                      : undefined
+                  );
                   return (
                     <td key={i} className="p-3 border-l border-t border-border">
                       <div className="inline-flex items-center gap-1" style={{ color: a.color }}>
