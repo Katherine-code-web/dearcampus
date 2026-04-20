@@ -452,12 +452,20 @@ function rankAndRecommend(input: any) {
 
   const scored = cands.map((c) => {
     const costScore = c.estimated_annual_cost
-      ? Math.max(0, 1 - Math.max(0, c.estimated_annual_cost - budget) / Math.max(budget, 10000))
+      ? (c.estimated_annual_cost <= budget
+          ? 1.0 - (c.estimated_annual_cost / budget) * 0.3
+          : Math.max(0, 0.5 - (c.estimated_annual_cost - budget) / budget))
       : 0.5;
     const empScore = c.median_earnings_10yr
       ? Math.min(c.median_earnings_10yr / 100000, 1)
       : 0.5;
-    const admScore = c.admission_probability ?? 0.5;
+    // Reward realistic admission chances more heavily
+    const admScore = c.admission_probability
+      ? (c.admission_probability >= 0.6 ? 0.9
+         : c.admission_probability >= 0.25 ? 0.7
+         : c.admission_probability >= 0.10 ? 0.4
+         : 0.2)
+      : 0.5;
     const prestigeScore = c.completion_rate ?? 0.5;
 
     const score =
