@@ -51,7 +51,12 @@ CRITICAL EFFICIENCY RULES:
 - Aim to finish in 4-5 rounds total, not 10+.
 - The search results already contain tuition_in_state, tuition_out_of_state,
   avg_net_price_public, avg_net_price_private, admission_rate, sat_avg —
-  pass these directly to the cost and admission tools.`;
+  pass these directly to the cost and admission tools.
+
+IMPORTANT VALIDATION:
+- After searching, verify the results match the student's field. If the student wants Business but results include pharmacy or nursing schools, those are wrong — re-search or filter them out.
+- Pharmacy schools (MCPHS, Albany Pharmacy, etc.) should NEVER appear in Business/CS/Engineering recommendations.
+- If a school name contains 'Pharmacy', 'Dental', 'Medical' and the student's field is not health-related, skip that school.`;
 
 // ---------- CIP code mapping ----------
 const FIELD_TO_CIP: Record<string, string> = {
@@ -107,6 +112,11 @@ const SCHOLARSHIPS: Scholarship[] = [
   { name: "Gates Scholarship", amount: "Full cost of attendance", intl_eligible: false, min_gpa: 3.3, notes: "Minority U.S. students with financial need." },
   { name: "Jack Kent Cooke Foundation", amount: "Up to $55,000/yr", intl_eligible: false, min_gpa: 3.5, min_sat: 1200, notes: "High-achieving U.S. students with financial need." },
   { name: "STEM Department Merit Awards", amount: "$5,000 - $25,000/yr", intl_eligible: true, min_gpa: 3.6, min_sat: 1350, fields: ["Computer Science & IT", "Engineering", "Mathematics & Statistics", "Physical Sciences"], notes: "Common at large public + private STEM-heavy universities." },
+  { name: "Bentley University International Scholars", amount: "$15,000 - $30,000/yr", intl_eligible: true, min_gpa: 3.0, fields: ["Business/Management & MBA"], notes: "Merit-based for international business students." },
+  { name: "Santa Clara University Global Scholarship", amount: "$10,000 - $25,000/yr", intl_eligible: true, min_gpa: 3.0, fields: ["Business/Management & MBA", "Engineering", "Computer Science & IT"], notes: "Merit scholarship for international undergrads." },
+  { name: "University of Alabama International Merit Award", amount: "$10,000 - $28,000/yr", intl_eligible: true, min_gpa: 3.0, min_sat: 1200, notes: "One of the most generous merit awards for international students at a public university." },
+  { name: "Illinois State University International Awards", amount: "$2,000 - $10,000/yr", intl_eligible: true, min_gpa: 2.8, notes: "Automatic merit awards based on GPA for international students." },
+  { name: "Clark University LEEP Scholarship", amount: "$15,000 - $25,000/yr", intl_eligible: true, min_gpa: 3.2, notes: "Guaranteed scholarship for admitted international students plus free Master's year." },
 ];
 
 // ---------- Tools schema ----------
@@ -246,11 +256,12 @@ async function searchCandidateSchools(input: any, scorecardKey: string) {
     "school.degrees_awarded.predominant": "3",
     "latest.student.size__range": "200..",
     per_page: String(max),
-    _sort: "latest.earnings.10_yrs_after_entry.median:desc",
+    _sort: "latest.completion.rate_suppressed.overall:desc",
   });
   if (cip) {
     const lo = parseInt(cip) * 100;
     const hi = lo + 99;
+    console.log(`CIP filter: ${input.field_of_study} → code range ${lo}..${hi}`);
     params.set("latest.programs.cip_4_digit.code__range", `${lo}..${hi}`);
   }
   if (input.state) params.set("school.state", input.state);
