@@ -211,7 +211,9 @@ const SchoolCard = ({
 
       <div className="mt-3 mb-3">
         <div className="flex justify-between mb-1">
-          <span className="text-xs font-extrabold text-navy">💘 Vibe Check Score</span>
+          <span className="text-xs font-extrabold text-navy inline-flex items-center gap-1">
+            💘 Vibe Check Score <InfoLink to="/about-data#vibe" label="Vibe Score" />
+          </span>
           <span className="text-sm font-extrabold" style={{ color: "hsl(var(--navy))" }}>
             {animatedScore.toFixed(1)}/10
           </span>
@@ -279,6 +281,7 @@ const SchoolCard = ({
         >
           <div className="text-[10px] font-extrabold uppercase tracking-wide text-muted-foreground flex items-center justify-center gap-1">
             <span>🚪</span><span>Admit</span>
+            <InfoLink to="/about-data#admit" label="Admit Rate" />
           </div>
           <div className="mt-1 text-base font-extrabold text-navy">{fmtPct(ap)}</div>
           {admitBench && (
@@ -321,7 +324,9 @@ const SchoolCard = ({
           </div>
           {roi !== null && (
             <>
-              <div className="mt-1 text-[10px] font-extrabold text-navy">ROI {roi.toFixed(1)}/10</div>
+              <div className="mt-1 text-[10px] font-extrabold text-navy inline-flex items-center gap-1">
+                ROI {roi.toFixed(1)}/10 <InfoLink to="/about-data#roi" label="ROI Score" />
+              </div>
               <div className="mt-0.5 h-1.5 w-full rounded-full bg-white/60 overflow-hidden">
                 <div
                   className="h-full rounded-full"
