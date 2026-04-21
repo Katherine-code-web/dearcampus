@@ -110,6 +110,8 @@ const MatchInner = () => {
             <SheetContent side="bottom" className="h-[85vh] p-0 overflow-hidden">
               <ResultsPanel
                 topFive={topFive}
+                strategy={profile.tierStrategy}
+                onApplyStrategy={handleApplyStrategy}
                 onClose={() => setResultsSheetOpen(false)}
                 onNewSearch={handleNewSearch}
                 onAskFollowUp={handleAskFollowUp}
@@ -145,6 +147,8 @@ const MatchInner = () => {
           <aside className="overflow-hidden">
             <ResultsPanel
               topFive={topFive}
+              strategy={profile.tierStrategy}
+              onApplyStrategy={handleApplyStrategy}
               onClose={() => setShowResults(false)}
               onNewSearch={handleNewSearch}
               onAskFollowUp={handleAskFollowUp}
