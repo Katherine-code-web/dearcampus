@@ -9,6 +9,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Popover,
   PopoverContent,
@@ -22,6 +23,12 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -33,7 +40,9 @@ import {
   type Nationality,
 } from "@/context/ProfileContext";
 import StrategyMixer from "@/components/match/StrategyMixer";
+import ProfileStrengthPanel from "@/components/match/ProfileStrengthPanel";
 import { totalOf, TOTAL_SLOTS } from "@/lib/strategy";
+import { computeStrength, gateState } from "@/lib/profileStrength";
 
 type Props = {
   onSendProfile: (message: string) => void;
@@ -57,7 +66,7 @@ const satPercentile = (sat: number) => {
 };
 
 const ProfileSidebar = ({ onSendProfile }: Props) => {
-  const { profile, setProfile, filledCount, totalCount } = useProfile();
+  const { profile, setProfile } = useProfile();
   const [fieldOpen, setFieldOpen] = useState(false);
 
   const update = <K extends keyof typeof profile>(key: K, value: (typeof profile)[K]) =>
@@ -66,8 +75,26 @@ const ProfileSidebar = ({ onSendProfile }: Props) => {
   const updateWeight = (k: keyof typeof profile.weights, v: number) =>
     setProfile((p) => ({ ...p, weights: { ...p.weights, [k]: v } }));
 
-  const progressPct = Math.round((filledCount / totalCount) * 100);
   const strategyBalanced = totalOf(profile.tierStrategy) === TOTAL_SLOTS;
+  const strength = computeStrength(profile);
+  const gate = gateState(strength.overall);
+  const buttonDisabled = !strategyBalanced || gate === "blocked";
+
+  let footerHint = "or describe yourself in the chat →";
+  if (!strategyBalanced) footerHint = "Balance your strategy to 5 schools first";
+  else if (gate === "blocked") footerHint = "Fill in GPA and SAT to get accurate matches";
+  else if (gate === "warning") footerHint = "⚠️ More fields = sharper matches";
+
+  const overallTone =
+    strength.overall >= 80
+      ? "bg-emerald-500"
+      : strength.overall >= 60
+      ? "bg-teal"
+      : strength.overall >= 40
+      ? "bg-gold"
+      : strength.overall >= 20
+      ? "bg-coral-warm"
+      : "bg-coral";
 
   return (
     <div className="h-full flex flex-col bg-card">
@@ -77,14 +104,14 @@ const ProfileSidebar = ({ onSendProfile }: Props) => {
           <h2 className="font-display text-xl font-bold text-foreground">
             📋 Your Profile
           </h2>
-          <span className="text-xs font-medium text-muted-foreground">
-            {filledCount}/{totalCount}
+          <span className="text-xs font-semibold text-foreground tabular-nums">
+            {strength.overall}%
           </span>
         </div>
         <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
           <div
-            className="h-full gradient-teal transition-all duration-500"
-            style={{ width: `${progressPct}%` }}
+            className={cn("h-full transition-all duration-500", overallTone)}
+            style={{ width: `${strength.overall}%` }}
           />
         </div>
       </div>
@@ -237,6 +264,20 @@ const ProfileSidebar = ({ onSendProfile }: Props) => {
           </Popover>
         </Field>
 
+        {/* Extracurriculars */}
+        <Field label="🏃 Extracurriculars (optional)">
+          <Textarea
+            placeholder="e.g. Debate team captain, robotics club, volunteer tutor…"
+            value={profile.extracurriculars}
+            onChange={(e) => update("extracurriculars", e.target.value)}
+            rows={3}
+            className="resize-none text-sm"
+          />
+          <p className="text-xs text-muted-foreground mt-2">
+            Adding activities can boost your Admission Fit score (+5%).
+          </p>
+        </Field>
+
         {/* Priority Weights */}
         <div>
           <h3 className="text-sm font-semibold text-foreground mb-1">
@@ -268,6 +309,9 @@ const ProfileSidebar = ({ onSendProfile }: Props) => {
             />
           </div>
         </div>
+
+        {/* Profile Strength panel — live readout */}
+        <ProfileStrengthPanel />
       </div>
 
       {/* Footer CTA */}
@@ -276,15 +320,33 @@ const ProfileSidebar = ({ onSendProfile }: Props) => {
           value={profile.tierStrategy}
           onChange={(next) => setProfile((p) => ({ ...p, tierStrategy: next }))}
         />
-        <Button
-          onClick={() => onSendProfile(composeProfileMessage(profile))}
-          disabled={!strategyBalanced}
-          className="w-full gradient-teal text-white font-semibold py-6 text-base shadow-glow hover:scale-[1.01] transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="block">
+                <Button
+                  onClick={() => onSendProfile(composeProfileMessage(profile))}
+                  disabled={buttonDisabled}
+                  className="w-full gradient-teal text-white font-semibold py-6 text-base shadow-glow hover:scale-[1.01] transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  🎯 Find My Top 5
+                </Button>
+              </span>
+            </TooltipTrigger>
+            {gate === "blocked" && (
+              <TooltipContent side="top">
+                Fill in GPA and SAT to get accurate matches
+              </TooltipContent>
+            )}
+          </Tooltip>
+        </TooltipProvider>
+        <p
+          className={cn(
+            "text-xs text-center",
+            gate === "warning" && strategyBalanced ? "text-coral-warm font-medium" : "text-muted-foreground",
+          )}
         >
-          🎯 Find My Top 5
-        </Button>
-        <p className="text-xs text-muted-foreground text-center">
-          {strategyBalanced ? "or describe yourself in the chat →" : "Balance your strategy to 5 schools first"}
+          {footerHint}
         </p>
       </div>
     </div>
