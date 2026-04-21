@@ -32,6 +32,8 @@ import {
   composeProfileMessage,
   type Nationality,
 } from "@/context/ProfileContext";
+import StrategyMixer from "@/components/match/StrategyMixer";
+import { totalOf, TOTAL_SLOTS } from "@/lib/strategy";
 
 type Props = {
   onSendProfile: (message: string) => void;
@@ -65,6 +67,7 @@ const ProfileSidebar = ({ onSendProfile }: Props) => {
     setProfile((p) => ({ ...p, weights: { ...p.weights, [k]: v } }));
 
   const progressPct = Math.round((filledCount / totalCount) * 100);
+  const strategyBalanced = totalOf(profile.tierStrategy) === TOTAL_SLOTS;
 
   return (
     <div className="h-full flex flex-col bg-card">
