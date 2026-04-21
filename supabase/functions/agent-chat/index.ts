@@ -500,6 +500,37 @@ function rankAndRecommend(input: any) {
   });
 
   scored.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+
+  // Apply tier_targets if provided & valid (sums to 5).
+  const tt = input.tier_targets;
+  if (
+    tt &&
+    typeof tt.safety === "number" &&
+    typeof tt.target === "number" &&
+    typeof tt.reach === "number" &&
+    tt.safety + tt.target + tt.reach === 5
+  ) {
+    const buckets: Record<string, any[]> = { Safety: [], Target: [], Reach: [] };
+    const leftovers: any[] = [];
+    for (const s of scored) {
+      const cat = s.admission_category;
+      if (cat === "Safety" || cat === "Target" || cat === "Reach") buckets[cat].push(s);
+      else leftovers.push(s);
+    }
+    const wants: [string, number][] = [
+      ["Safety", tt.safety],
+      ["Target", tt.target],
+      ["Reach", tt.reach],
+    ];
+    const picked: any[] = [];
+    for (const [cat, n] of wants) picked.push(...buckets[cat].splice(0, n));
+    const remaining = [...buckets.Safety, ...buckets.Target, ...buckets.Reach, ...leftovers]
+      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    while (picked.length < 5 && remaining.length) picked.push(remaining.shift()!);
+    picked.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    return { top_5: picked, tier_targets_applied: tt };
+  }
+
   return { top_5: scored.slice(0, 5) };
 }
 
