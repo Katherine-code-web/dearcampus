@@ -100,6 +100,18 @@ export const useAgentChat = () => {
       }
       setError(null);
 
+      const triggered = containsScholarshipTrigger(userText);
+      const scholarships: ScholarshipPayload | undefined = triggered
+        ? {
+            foxLine: pickFoxLine(),
+            links: getScholarshipLinks({
+              field: profile?.field,
+              homeState: profile?.homeState,
+              isUS: profile?.nationality === "United States",
+            }),
+          }
+        : undefined;
+
       const userMsg: ChatMessage = {
         id: crypto.randomUUID(),
         role: "user",
@@ -112,6 +124,7 @@ export const useAgentChat = () => {
         content: "",
         tools: [],
         thinking: true,
+        scholarships,
       };
 
       // chat_history sent to backend (excluding the new user msg)
