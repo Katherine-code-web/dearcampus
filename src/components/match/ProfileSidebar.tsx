@@ -46,6 +46,8 @@ import { computeStrength, gateState } from "@/lib/profileStrength";
 
 type Props = {
   onSendProfile: (message: string) => void;
+  onApplyStrategy?: () => void;
+  showApplyStrategy?: boolean;
 };
 
 const gpaColor = (gpa: number) => {
@@ -65,7 +67,7 @@ const satPercentile = (sat: number) => {
   return "Below 40th percentile";
 };
 
-const ProfileSidebar = ({ onSendProfile }: Props) => {
+const ProfileSidebar = ({ onSendProfile, onApplyStrategy, showApplyStrategy }: Props) => {
   const { profile, setProfile } = useProfile();
   const [fieldOpen, setFieldOpen] = useState(false);
 
@@ -319,6 +321,8 @@ const ProfileSidebar = ({ onSendProfile }: Props) => {
         <StrategyMixer
           value={profile.tierStrategy}
           onChange={(next) => setProfile((p) => ({ ...p, tierStrategy: next }))}
+          onApply={onApplyStrategy}
+          showApply={showApplyStrategy}
         />
         <TooltipProvider>
           <Tooltip>
