@@ -30,7 +30,7 @@ export const TIP_IDS = {
 export type TipId = (typeof TIP_IDS)[keyof typeof TIP_IDS];
 
 export const TIPS: Record<TipId, FoxTip> = {
-  welcome: {
+  [TIP_IDS.welcome]: {
     id: TIP_IDS.welcome,
     content:
       "🦊 Hey! I'm Fox, your DearUni guide! Tell me your GPA and SAT score and I'll find your perfect schools. Let's start! ✏️",
@@ -39,27 +39,27 @@ export const TIPS: Record<TipId, FoxTip> = {
       { label: "🏆 Just show me top schools", prompt: "Show me top US universities for my profile." },
     ],
   },
-  highGpa: {
+  [TIP_IDS.highGpa]: {
     id: TIP_IDS.highGpa,
     content:
       "🦊 Nice GPA! With that score you're competitive at some great schools. Don't forget to add your SAT too! 📝",
   },
-  lowSat: {
+  [TIP_IDS.lowSat]: {
     id: TIP_IDS.lowSat,
     content:
       "🦊 No worries about the SAT score — many great schools are test-optional now! Budget and fit matter just as much 💪",
   },
-  tightBudget: {
+  [TIP_IDS.tightBudget]: {
     id: TIP_IDS.tightBudget,
     content:
       "🦊 Tight budget? Got it! I'll prioritize schools with strong financial aid packages for you 💰",
   },
-  allReach: {
+  [TIP_IDS.allReach]: {
     id: TIP_IDS.allReach,
     content:
       "🦊 Whoa — all Reach schools?! Even the best applicants need a backup plan! Add at least 1 Safety school 🙏",
   },
-  resultsArrived: {
+  [TIP_IDS.resultsArrived]: {
     id: TIP_IDS.resultsArrived,
     content:
       "🦊 Here are your matches! The #1 pick is your best overall fit. Want me to explain WHY any school made the list? Just ask!",
@@ -69,7 +69,7 @@ export const TIPS: Record<TipId, FoxTip> = {
       { label: "📊 Compare top 2 schools", prompt: "Compare my top 2 schools head to head." },
     ],
   },
-  lowQuota: {
+  [TIP_IDS.lowQuota]: {
     id: TIP_IDS.lowQuota,
     content:
       "🦊 Heads up — only 3 questions left! Make them count. Try: 'What's my best overall pick and why?' for a full summary 🎯",
