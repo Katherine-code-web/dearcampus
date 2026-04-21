@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, ReactNode } from "react";
+import { DEFAULT_STRATEGY, type TierStrategy } from "@/lib/strategy";
 
 export type Nationality =
   | ""
@@ -72,6 +73,7 @@ export type Profile = {
   budget: number;
   field: string;
   weights: PriorityWeights;
+  tierStrategy: TierStrategy;
 };
 
 export const defaultProfile: Profile = {
@@ -82,6 +84,7 @@ export const defaultProfile: Profile = {
   budget: 40000,
   field: "",
   weights: { cost: 3, employment: 3, prestige: 3, admission: 3 },
+  tierStrategy: DEFAULT_STRATEGY,
 };
 
 type Ctx = {
@@ -132,6 +135,10 @@ export const composeProfileMessage = (p: Profile): string => {
   const w = p.weights;
   parts.push(
     `My priorities (1-5 scale) — cost: ${w.cost}, employment outcomes: ${w.employment}, prestige: ${w.prestige}, admission fit: ${w.admission}`
+  );
+  const t = p.tierStrategy;
+  parts.push(
+    `My desired application strategy is ${t.safety} Safety, ${t.target} Target, and ${t.reach} Reach school${t.reach === 1 ? "" : "s"} (must total exactly 5)`
   );
   return parts.join(". ") + ". Please find my top 5 best-fit U.S. universities.";
 };
