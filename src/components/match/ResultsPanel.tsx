@@ -176,11 +176,13 @@ const Tile = ({
 const SchoolCard = ({
   school,
   index,
+  field,
   onCompare,
   onReachTip,
 }: {
   school: TopFiveSchool;
   index: number;
+  field?: string;
   onCompare: () => void;
   onReachTip?: (school: TopFiveSchool, savings: number) => void;
 }) => {
@@ -366,6 +368,9 @@ const SchoolCard = ({
               <div className="mt-1 text-[10px] font-extrabold text-navy inline-flex items-center gap-1">
                 ROI {roi.toFixed(1)}/10 <InfoLink to="/about-data#roi" label="ROI Score" />
               </div>
+              <div className="text-[9px] text-muted-foreground italic leading-tight">
+                ({roiBasisLabel(school)})
+              </div>
               <div className="mt-0.5 h-1.5 w-full rounded-full bg-white/60 overflow-hidden">
                 <div
                   className="h-full rounded-full"
@@ -383,6 +388,8 @@ const SchoolCard = ({
           </button>
         </div>
       </div>
+
+      <MajorSalaryBlock field={field} ms={school.major_salary} />
 
       {/* Scholarship section: school-specific pills + always external link */}
       <div className="space-y-2">
