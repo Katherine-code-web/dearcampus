@@ -591,7 +591,11 @@ function calculateCostByNationality(input: any) {
   };
 }
 
-function rankAndRecommend(input: any) {
+async function rankAndRecommend(
+  input: any,
+  supabaseClient: ReturnType<typeof createClient> | null,
+  fieldOfStudy: string | null,
+) {
   const cands: any[] = input.candidates ?? [];
   const w = input.student_profile?.weights ?? {};
   const totalW = (w.cost ?? 3) + (w.employment ?? 3) + (w.prestige ?? 3) + (w.admission ?? 3) || 12;
@@ -611,7 +615,6 @@ function rankAndRecommend(input: any) {
     const empScore = c.median_earnings_10yr
       ? Math.min(c.median_earnings_10yr / 100000, 1)
       : 0.5;
-    // Reward realistic admission chances more heavily
     const admScore = c.admission_probability
       ? (c.admission_probability >= 0.6 ? 0.9
          : c.admission_probability >= 0.25 ? 0.7
@@ -622,7 +625,6 @@ function rankAndRecommend(input: any) {
 
     const score =
       costScore * 0.3 + empScore * 0.25 + admScore * 0.25 + prestigeScore * 0.2;
-    // Reweight by user weights (averaged with equal weighting)
     const userScore =
       costScore * wCost + empScore * wEmp + admScore * wAdm + prestigeScore * wPrestige;
     const finalScore = (score + userScore) / 2;
@@ -632,7 +634,7 @@ function rankAndRecommend(input: any) {
 
   scored.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 
-  // Apply tier_targets if provided & valid (sums to 5).
+  let final: any[];
   const tt = input.tier_targets;
   if (
     tt &&
@@ -659,13 +661,44 @@ function rankAndRecommend(input: any) {
       .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
     while (picked.length < 5 && remaining.length) picked.push(remaining.shift()!);
     picked.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-    return { top_5: picked, tier_targets_applied: tt };
+    final = picked;
+  } else {
+    final = scored.slice(0, 5);
   }
 
-  return { top_5: scored.slice(0, 5) };
+  // ----- Enrich Top 5 with major-specific salary + ROI -----
+  if (supabaseClient && fieldOfStudy && CIP_MAPPING[fieldOfStudy]) {
+    await Promise.all(
+      final.map(async (s) => {
+        const unitid = Number(s.unitid ?? s.id);
+        if (!Number.isFinite(unitid) || unitid <= 0) return;
+        const ms = await getMajorSalary(supabaseClient, unitid, fieldOfStudy);
+        if (!ms) return;
+        s.major_salary = ms;
+        // Re-compute ROI using major median: (median × 10) / (cost × 4) → 0–10
+        const cost = Number(s.estimated_annual_cost);
+        if (Number.isFinite(cost) && cost > 0 && ms.median > 0) {
+          const raw = (ms.median * 10) / (cost * 4);
+          const roi = Math.max(0, Math.min(10, raw));
+          s.roi_score = Math.round(roi * 10) / 10;
+          s.roi_basis = "major";
+        }
+      }),
+    );
+  }
+
+  return tt && (tt.safety + tt.target + tt.reach === 5)
+    ? { top_5: final, tier_targets_applied: tt }
+    : { top_5: final };
 }
 
-async function runTool(name: string, input: any, scorecardKey: string) {
+async function runTool(
+  name: string,
+  input: any,
+  scorecardKey: string,
+  supabaseClient: ReturnType<typeof createClient> | null,
+  fieldOfStudy: string | null,
+) {
   switch (name) {
     case "search_candidate_schools":
       return await searchCandidateSchools(input, scorecardKey);
@@ -678,11 +711,12 @@ async function runTool(name: string, input: any, scorecardKey: string) {
     case "calculate_cost_by_nationality":
       return calculateCostByNationality(input);
     case "rank_and_recommend":
-      return rankAndRecommend(input);
+      return await rankAndRecommend(input, supabaseClient, fieldOfStudy);
     default:
       return { error: `Unknown tool ${name}` };
   }
 }
+
 
 // ---------- Anthropic call ----------
 async function callAnthropic(messages: any[], anthropicKey: string) {
