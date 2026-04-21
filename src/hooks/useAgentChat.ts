@@ -291,6 +291,7 @@ export const useAgentChat = () => {
     maxRequests: MAX_REQUESTS,
     topFive,
     setTopFive,
+    originalTopFive: originalTopFiveRef.current,
     error,
     sendMessage,
     pushAssistantTip,
