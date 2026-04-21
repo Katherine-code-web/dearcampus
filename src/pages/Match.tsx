@@ -20,7 +20,23 @@ const MatchInner = () => {
     topFive,
     error,
     sendMessage,
+    pushAssistantTip,
   } = useAgentChat();
+
+  const handleReachTip = (school: import("@/hooks/useAgentChat").TopFiveSchool, savings: number) => {
+    const ap = Math.round((school.admission_probability ?? 0) * 100);
+    const savingsText = savings > 0
+      ? `but with $${Math.round(savings).toLocaleString()} in aid, it's worth a shot!`
+      : "but the right scholarships could close the cost gap!";
+    pushAssistantTip(
+      `🦊 Heads up! ${school.school_name} only admits ${ap}% — ${savingsText} Want me to find scholarships to close the gap?`,
+      [{ label: "💰 Yes, find scholarships!", prompt: `Find scholarships I can apply for at ${school.school_name}` }],
+    );
+  };
+
+  const handleQuickReply = (prompt: string) => {
+    sendMessage(prompt, profile);
+  };
 
   const handleNewSearch = () => {
     if (confirm("Start a new search? This will reload the page and clear your chat.")) {
