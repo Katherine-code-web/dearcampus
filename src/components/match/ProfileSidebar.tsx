@@ -66,7 +66,7 @@ const satPercentile = (sat: number) => {
 };
 
 const ProfileSidebar = ({ onSendProfile }: Props) => {
-  const { profile, setProfile, filledCount, totalCount } = useProfile();
+  const { profile, setProfile } = useProfile();
   const [fieldOpen, setFieldOpen] = useState(false);
 
   const update = <K extends keyof typeof profile>(key: K, value: (typeof profile)[K]) =>
@@ -75,8 +75,26 @@ const ProfileSidebar = ({ onSendProfile }: Props) => {
   const updateWeight = (k: keyof typeof profile.weights, v: number) =>
     setProfile((p) => ({ ...p, weights: { ...p.weights, [k]: v } }));
 
-  const progressPct = Math.round((filledCount / totalCount) * 100);
   const strategyBalanced = totalOf(profile.tierStrategy) === TOTAL_SLOTS;
+  const strength = computeStrength(profile);
+  const gate = gateState(strength.overall);
+  const buttonDisabled = !strategyBalanced || gate === "blocked";
+
+  let footerHint = "or describe yourself in the chat →";
+  if (!strategyBalanced) footerHint = "Balance your strategy to 5 schools first";
+  else if (gate === "blocked") footerHint = "Fill in GPA and SAT to get accurate matches";
+  else if (gate === "warning") footerHint = "⚠️ More fields = sharper matches";
+
+  const overallTone =
+    strength.overall >= 80
+      ? "bg-emerald-500"
+      : strength.overall >= 60
+      ? "bg-teal"
+      : strength.overall >= 40
+      ? "bg-gold"
+      : strength.overall >= 20
+      ? "bg-coral-warm"
+      : "bg-coral";
 
   return (
     <div className="h-full flex flex-col bg-card">
@@ -86,14 +104,14 @@ const ProfileSidebar = ({ onSendProfile }: Props) => {
           <h2 className="font-display text-xl font-bold text-foreground">
             📋 Your Profile
           </h2>
-          <span className="text-xs font-medium text-muted-foreground">
-            {filledCount}/{totalCount}
+          <span className="text-xs font-semibold text-foreground tabular-nums">
+            {strength.overall}%
           </span>
         </div>
         <div className="h-1.5 w-full bg-muted rounded-full overflow-hidden">
           <div
-            className="h-full gradient-teal transition-all duration-500"
-            style={{ width: `${progressPct}%` }}
+            className={cn("h-full transition-all duration-500", overallTone)}
+            style={{ width: `${strength.overall}%` }}
           />
         </div>
       </div>
