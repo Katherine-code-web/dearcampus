@@ -24,6 +24,7 @@ import type { TierStrategy } from "@/lib/strategy";
 type Props = {
   topFive: TopFiveSchool[] | null;
   strategy?: TierStrategy;
+  field?: string;
   onApplyStrategy?: () => void;
   onClose: () => void;
   onNewSearch?: () => void;
@@ -617,6 +618,7 @@ const ResultsPanel = ({ topFive, strategy, onApplyStrategy, onClose, onNewSearch
               key={s.school_name + i}
               school={s}
               index={i}
+              field={field}
               onCompare={() => setCompareOpen(true)}
               onReachTip={onReachTip}
             />
