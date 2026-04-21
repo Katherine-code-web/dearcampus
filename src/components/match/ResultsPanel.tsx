@@ -152,6 +152,7 @@ const SchoolCard = ({
   const aidEstimate = schoolScholarships.length
     ? 5000 * Math.min(schoolScholarships.length, 3)
     : 0;
+  const netAfterAid = cost && aidEstimate ? cost - aidEstimate : undefined;
   const hasAid = !!(cost && netAfterAid && netAfterAid < cost);
   const savings = hasAid ? (cost as number) - (netAfterAid as number) : 0;
   const roi = computeRoiScore(school);
