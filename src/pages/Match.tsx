@@ -125,6 +125,7 @@ const MatchInner = () => {
             maxRequests={maxRequests}
             error={error}
             onSend={handleSend}
+            onQuickReply={handleQuickReply}
           />
         </section>
         {showResults && (
@@ -134,6 +135,7 @@ const MatchInner = () => {
               onClose={() => setShowResults(false)}
               onNewSearch={handleNewSearch}
               onAskFollowUp={handleAskFollowUp}
+              onReachTip={handleReachTip}
             />
           </aside>
         )}
