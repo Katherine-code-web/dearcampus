@@ -15,9 +15,12 @@ import {
   tierBorderColor,
 } from "@/lib/schoolHelpers";
 import type { TopFiveSchool } from "@/hooks/useAgentChat";
+import type { TierStrategy } from "@/lib/strategy";
 
 type Props = {
   topFive: TopFiveSchool[] | null;
+  strategy?: TierStrategy;
+  onApplyStrategy?: () => void;
   onClose: () => void;
   onNewSearch?: () => void;
   onAskFollowUp?: () => void;
