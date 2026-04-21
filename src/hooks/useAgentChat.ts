@@ -19,6 +19,11 @@ export type ScholarshipPayload = {
   links: ScholarshipLink[];
 };
 
+export type QuickReply = {
+  label: string;
+  prompt: string;
+};
+
 export type ChatMessage = {
   id: string;
   role: "user" | "assistant";
@@ -26,6 +31,7 @@ export type ChatMessage = {
   tools?: ToolEvent[];
   thinking?: boolean;
   scholarships?: ScholarshipPayload;
+  quickReplies?: QuickReply[];
 };
 
 export type TopFiveSchool = {
