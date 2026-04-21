@@ -133,7 +133,15 @@ export function rebucketByStrategy<T extends { admission_category?: string; scor
   while (picked.length < TOTAL_SLOTS && remaining.length) {
     picked.push(remaining.shift()!);
   }
-  // Final order: Safety → Target → Reach by score within tier (keeps strategy visual order).
-  // But user wanted flat ranked list, so re-sort by composite score:
-  return picked.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  // Order: Safety slots first, then Target, then Reach (strategy visual order).
+  // Within each tier, preserve composite score order. This guarantees that when
+  // strategy.safety >= 1, the #1 card is a Safety school.
+  const tierRank = (cat?: string) =>
+    cat === "Safety" ? 0 : cat === "Target" ? 1 : cat === "Reach" ? 2 : 3;
+  return picked.sort((a, b) => {
+    const ta = tierRank((a as { admission_category?: string }).admission_category);
+    const tb = tierRank((b as { admission_category?: string }).admission_category);
+    if (ta !== tb) return ta - tb;
+    return (b.score ?? 0) - (a.score ?? 0);
+  });
 }

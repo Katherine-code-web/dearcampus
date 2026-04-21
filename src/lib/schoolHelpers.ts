@@ -81,10 +81,48 @@ export const admitBadge = (p?: number): AdmitBadge | null => {
 
 export const computeRoiScore = (s: TopFiveSchool): number | null => {
   if (!s.median_earnings_10yr || !s.estimated_annual_cost) return null;
-  const ratio = s.median_earnings_10yr / s.estimated_annual_cost;
-  // Map ratio: 0 → 0, 5 → 10 (cap)
-  const score = Math.max(0, Math.min(10, (ratio / 5) * 10));
+  // ROI = 10yr earnings ÷ 4-year total cost, scaled to 0–10.
+  // Example: $90,768 / ($31,892 × 4) = 0.71 → 7.1/10
+  const fourYearCost = s.estimated_annual_cost * 4;
+  if (fourYearCost <= 0) return null;
+  const raw = (s.median_earnings_10yr / fourYearCost) * 10;
+  const score = Math.max(0, Math.min(10, raw));
   return Math.round(score * 10) / 10;
+};
+
+/** National benchmark constants used for the comparison hint lines. */
+export const NATIONAL_AVG_ADMIT = 0.68; // ~68% national avg admit rate
+export const NATIONAL_AVG_NET_AID = 15000; // ~$15K avg net price after aid
+
+export type Benchmark = {
+  text: string;
+  color: string;
+  good: boolean;
+};
+
+export const admitBenchmark = (p?: number): Benchmark | null => {
+  if (typeof p !== "number" || p <= 0) return null;
+  const better = p > NATIONAL_AVG_ADMIT;
+  const arrow = better ? "↑" : "↓";
+  const dot = better ? "🟢" : "🟠";
+  return {
+    text: `${arrow} vs ${Math.round(NATIONAL_AVG_ADMIT * 100)}% national avg ${dot}`,
+    color: better ? "hsl(168 60% 30%)" : "hsl(20 90% 38%)",
+    good: better,
+  };
+};
+
+export const aidBenchmark = (netAfterAid?: number): Benchmark | null => {
+  if (typeof netAfterAid !== "number" || netAfterAid <= 0) return null;
+  const below = netAfterAid < NATIONAL_AVG_NET_AID;
+  const arrow = below ? "↓" : "↑";
+  const dot = below ? "🟢" : "🟠";
+  const label = below ? "below" : "above";
+  return {
+    text: `${arrow} ${label} $${Math.round(NATIONAL_AVG_NET_AID / 1000)}K avg ${dot}`,
+    color: below ? "hsl(168 60% 30%)" : "hsl(20 90% 38%)",
+    good: below,
+  };
 };
 
 export const tierBorderColor = (cat?: string): string => {

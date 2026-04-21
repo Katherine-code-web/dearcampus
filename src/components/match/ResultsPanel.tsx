@@ -8,6 +8,8 @@ import { celebrate } from "@/lib/celebrate";
 import { tierFromRatio } from "@/lib/tiers";
 import {
   admitBadge,
+  admitBenchmark,
+  aidBenchmark,
   computeRoiScore,
   fastwebSchoolSearch,
   filterSchoolScholarships,
@@ -90,12 +92,14 @@ const Tile = ({
   emoji,
   accent = "hsl(var(--coral))",
   extra,
+  benchmark,
 }: {
   label: string;
   value: string;
   emoji: string;
   accent?: string;
   extra?: React.ReactNode;
+  benchmark?: { text: string; color: string } | null;
 }) => (
   <div
     className="rounded-2xl p-3 text-center transition-transform hover:-translate-y-1"
@@ -108,6 +112,11 @@ const Tile = ({
     <div className="mt-1 text-base font-extrabold" style={{ color: accent }}>
       {value}
     </div>
+    {benchmark && (
+      <div className="mt-0.5 text-[9px] font-bold leading-tight" style={{ color: benchmark.color }}>
+        {benchmark.text}
+      </div>
+    )}
     {extra}
   </div>
 );
@@ -143,11 +152,14 @@ const SchoolCard = ({
   const aidEstimate = schoolScholarships.length
     ? 5000 * Math.min(schoolScholarships.length, 3)
     : 0;
-  const netAfterAid = cost && aidEstimate ? cost - aidEstimate : cost;
-  const savings = cost && netAfterAid ? cost - netAfterAid : 0;
+  const netAfterAid = cost && aidEstimate ? cost - aidEstimate : undefined;
+  const hasAid = !!(cost && netAfterAid && netAfterAid < cost);
+  const savings = hasAid ? (cost as number) - (netAfterAid as number) : 0;
   const roi = computeRoiScore(school);
   const borderLeft = tierBorderColor(school.admission_category);
   const location = formatLocation(school.city, school.state);
+  const admitBench = admitBenchmark(ap);
+  const aidBench = hasAid ? aidBenchmark(netAfterAid) : null;
 
   // Proactive Reach tip — fire once per school after card mounts.
   const [tipFired, setTipFired] = useState(false);
@@ -206,26 +218,44 @@ const SchoolCard = ({
 
       <div className="grid grid-cols-3 gap-2 mb-3">
         <Tile label="Cost" emoji="💰" value={fmtMoney(cost)} accent="hsl(var(--coral))" />
-        <Tile
-          label="After Aid"
-          emoji="🎁"
-          value={fmtMoney(netAfterAid)}
-          accent="hsl(var(--gold))"
-          extra={
-            savings > 0 ? (
-              <div
-                className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-extrabold px-2 py-0.5 rounded-full"
-                style={{
-                  background: "hsl(var(--mint-bg) / 0.2)",
-                  color: "hsl(168 70% 28%)",
-                  border: "1.5px solid hsl(var(--mint-bg))",
-                }}
-              >
-                ✅ Save ${Math.round(savings).toLocaleString()}
-              </div>
-            ) : null
-          }
-        />
+        {hasAid ? (
+          <Tile
+            label="After Aid"
+            emoji="🎁"
+            value={fmtMoney(netAfterAid)}
+            accent="hsl(var(--gold))"
+            benchmark={aidBench}
+            extra={
+              savings > 0 ? (
+                <div
+                  className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-extrabold px-2 py-0.5 rounded-full"
+                  style={{
+                    background: "hsl(var(--mint-bg) / 0.2)",
+                    color: "hsl(168 70% 28%)",
+                    border: "1.5px solid hsl(var(--mint-bg))",
+                  }}
+                >
+                  ✅ Save ${Math.round(savings).toLocaleString()}
+                </div>
+              ) : null
+            }
+          />
+        ) : (
+          <div
+            className="rounded-2xl p-3 text-center flex flex-col items-center justify-center"
+            style={{
+              background: "hsl(var(--muted) / 0.4)",
+              border: `2px dashed hsl(var(--muted-foreground) / 0.25)`,
+            }}
+          >
+            <div className="text-[10px] font-extrabold uppercase tracking-wide text-muted-foreground">
+              💰 Aid
+            </div>
+            <div className="mt-1 text-[11px] italic text-muted-foreground leading-tight">
+              No aid data available
+            </div>
+          </div>
+        )}
         <div
           className="rounded-2xl p-3 text-center transition-transform hover:-translate-y-1 flex flex-col items-center justify-center"
           style={{
@@ -238,6 +268,11 @@ const SchoolCard = ({
             <span>🚪</span><span>Admit</span>
           </div>
           <div className="mt-1 text-base font-extrabold text-navy">{fmtPct(ap)}</div>
+          {admitBench && (
+            <div className="mt-0.5 text-[9px] font-bold leading-tight" style={{ color: admitBench.color }}>
+              {admitBench.text}
+            </div>
+          )}
           {aBadge && (
             <TooltipProvider delayDuration={150}>
               <Tooltip>
@@ -500,21 +535,12 @@ const ResultsPanel = ({ topFive, strategy, onApplyStrategy, onClose, onNewSearch
       </div>
 
       {topFive && topFive.length > 0 && (
-        <div className="flex items-center justify-between gap-2 px-4 py-2 bg-[hsl(var(--mint-soft))] border-b border-navy/10">
+        <div className="flex items-center gap-2 px-4 py-2 bg-[hsl(var(--mint-soft))] border-b border-navy/10">
           <div className="flex items-center gap-1.5 text-[11px] font-extrabold">
             <span className="px-2 py-0.5 rounded-full" style={{ background: "hsl(var(--mint-bg) / 0.18)", color: "hsl(168 60% 28%)" }}>🛡️ {counts.safety}</span>
             <span className="px-2 py-0.5 rounded-full" style={{ background: "hsl(var(--gold) / 0.22)", color: "hsl(36 90% 32%)" }}>🎯 {counts.target}</span>
             <span className="px-2 py-0.5 rounded-full" style={{ background: "hsl(var(--coral) / 0.18)", color: "hsl(var(--coral))" }}>🚀 {counts.reach}</span>
           </div>
-          {strategy && !matchesStrategy && onApplyStrategy && (
-            <button
-              onClick={onApplyStrategy}
-              className="text-[11px] font-extrabold px-2.5 py-1 rounded-full text-white bg-coral hover:scale-105 transition-transform"
-              title={`Re-bucket to ${strategy.safety}/${strategy.target}/${strategy.reach}`}
-            >
-              Apply {strategy.safety}-{strategy.target}-{strategy.reach}
-            </button>
-          )}
         </div>
       )}
 

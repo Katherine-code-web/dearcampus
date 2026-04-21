@@ -161,7 +161,11 @@ const MatchInner = () => {
             </Button>
           </SheetTrigger>
           <SheetContent side="top" className="h-[90vh] p-0 overflow-hidden">
-            <ProfileSidebar onSendProfile={handleSend} />
+            <ProfileSidebar
+              onSendProfile={handleSend}
+              onApplyStrategy={handleApplyStrategy}
+              showApplyStrategy={!!(topFive && topFive.length > 0)}
+            />
           </SheetContent>
         </Sheet>
 
@@ -195,7 +199,11 @@ const MatchInner = () => {
         }}
       >
         <aside className="border-r border-border overflow-hidden shadow-card">
-          <ProfileSidebar onSendProfile={handleSend} />
+          <ProfileSidebar
+            onSendProfile={handleSend}
+            onApplyStrategy={handleApplyStrategy}
+            showApplyStrategy={!!(topFive && topFive.length > 0)}
+          />
         </aside>
         <section className="overflow-hidden">
           <ChatPanel
