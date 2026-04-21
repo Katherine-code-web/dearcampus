@@ -4,6 +4,8 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { X, BarChart3, RotateCw, MessageCircle, Download } from "lucide-react";
 import { toast } from "sonner";
 import { celebrate } from "@/lib/celebrate";
+import { tierFromRatio } from "@/lib/tiers";
+import ChibiTier from "@/components/ChibiTier";
 import type { TopFiveSchool } from "@/hooks/useAgentChat";
 
 type Props = {
@@ -15,16 +17,20 @@ type Props = {
 
 const fmtMoney = (n?: number) =>
   typeof n === "number" ? `$${Math.round(n).toLocaleString()}` : "—";
-
 const fmtPct = (n?: number) =>
   typeof n === "number" ? `${Math.round(n * 100)}%` : "—";
 
-/* ---------- Adventure stamp badges ---------- */
+const ratioOf = (s: TopFiveSchool) =>
+  s.median_earnings_10yr && s.estimated_annual_cost
+    ? s.median_earnings_10yr / s.estimated_annual_cost
+    : undefined;
+
+/* Adventure stamp badges */
 const categoryBadge = (cat?: string) => {
   if (cat === "Safety")
-    return { emoji: "🛡️", label: "Safety", bg: "hsl(var(--mint) / 0.18)", color: "hsl(var(--mint))", ring: "hsl(var(--mint))" };
+    return { emoji: "🛡️", label: "Safety", bg: "hsl(var(--mint-bg) / 0.18)", color: "hsl(168 60% 30%)", ring: "hsl(var(--mint-bg))" };
   if (cat === "Target")
-    return { emoji: "🎯", label: "Target", bg: "hsl(var(--gold) / 0.18)", color: "hsl(36 90% 38%)", ring: "hsl(var(--gold))" };
+    return { emoji: "🎯", label: "Target", bg: "hsl(var(--gold) / 0.25)", color: "hsl(36 90% 36%)", ring: "hsl(var(--gold))" };
   if (cat === "Reach")
     return { emoji: "🌟", label: "Reach", bg: "hsl(var(--grape) / 0.15)", color: "hsl(var(--grape))", ring: "hsl(var(--grape))" };
   return { emoji: "✨", label: cat ?? "—", bg: "hsl(var(--muted))", color: "hsl(var(--muted-foreground))", ring: "hsl(var(--muted-foreground))" };
@@ -34,35 +40,15 @@ const CategoryStamp = ({ cat }: { cat?: string }) => {
   const b = categoryBadge(cat);
   return (
     <span
-      className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full"
-      style={{
-        background: b.bg,
-        color: b.color,
-        border: `1.5px solid ${b.ring}`,
-        fontFamily: "Fredoka, system-ui, sans-serif",
-      }}
+      className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-full"
+      style={{ background: b.bg, color: b.color, border: `2px solid ${b.ring}` }}
     >
       <span>{b.emoji}</span> {b.label}
     </span>
   );
 };
 
-/* ---------- Animal tier (CP value) ---------- */
-function getAnimal(ratio?: number) {
-  if (!ratio || ratio <= 0)
-    return { emoji: "🐾", name: "Mystery", tagline: "We need more intel", color: "#888", bg: "#F1F2F4", valueRatio: 0 };
-  if (ratio >= 6)
-    return { emoji: "🐯", name: "Tiger", tagline: "TOP PREDATOR 🔥", color: "#E86A1F", bg: "#FFE9D6", valueRatio: ratio };
-  if (ratio >= 4)
-    return { emoji: "🦅", name: "Eagle", tagline: "Soaring high value!", color: "#A55BE0", bg: "#F0E2FB", valueRatio: ratio };
-  if (ratio >= 2)
-    return { emoji: "🦊", name: "Fox", tagline: "Smart choice, clever move", color: "#D04A2D", bg: "#FFE2D8", valueRatio: ratio };
-  if (ratio >= 1)
-    return { emoji: "🐨", name: "Koala", tagline: "Chill & steady", color: "#5C7A93", bg: "#E5ECF2", valueRatio: ratio };
-  return { emoji: "🐌", name: "Sloth", tagline: "Take it slow… maybe look elsewhere", color: "#7A6240", bg: "#F0E6D5", valueRatio: ratio };
-}
-
-/* ---------- Count-up hook ---------- */
+/* count-up */
 const useCountUp = (target: number, duration = 1100, delay = 0) => {
   const [value, setValue] = useState(0);
   useEffect(() => {
@@ -86,7 +72,6 @@ const useCountUp = (target: number, duration = 1100, delay = 0) => {
   return value;
 };
 
-/* ---------- Tile ---------- */
 const Tile = ({
   label,
   value,
@@ -101,71 +86,36 @@ const Tile = ({
   extra?: React.ReactNode;
 }) => (
   <div
-    className="rounded-2xl p-3 text-center transition-transform hover:-translate-y-0.5 hover:rotate-[-1deg]"
-    style={{
-      background: "white",
-      border: `2px solid ${accent}22`,
-      boxShadow: `0 4px 12px -4px ${accent}33`,
-    }}
+    className="rounded-2xl p-3 text-center transition-transform hover:-translate-y-1"
+    style={{ background: "white", border: `2px solid ${accent}33`, boxShadow: `0 4px 12px -4px ${accent}33` }}
   >
-    <div className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground flex items-center justify-center gap-1">
+    <div className="text-[10px] font-extrabold uppercase tracking-wide text-muted-foreground flex items-center justify-center gap-1">
       <span>{emoji}</span>
-      <span style={{ fontFamily: "Fredoka, system-ui, sans-serif" }}>{label}</span>
+      <span>{label}</span>
     </div>
-    <div className="mt-1 text-base font-bold" style={{ color: accent, fontFamily: "Fredoka, system-ui, sans-serif" }}>
+    <div className="mt-1 text-base font-extrabold" style={{ color: accent }}>
       {value}
     </div>
     {extra}
   </div>
 );
 
-/* ---------- Animal Tile (richer) ---------- */
-const AnimalTile = ({ ratio }: { ratio?: number }) => {
-  const a = getAnimal(ratio);
-  return (
-    <div
-      className="rounded-2xl p-2 text-center transition-transform hover:-translate-y-0.5 hover:rotate-[1deg]"
-      style={{
-        background: a.bg,
-        border: `2px solid ${a.color}55`,
-        boxShadow: `0 4px 12px -4px ${a.color}55`,
-      }}
-      title={`CP Value ratio: ${a.valueRatio.toFixed(2)}`}
-    >
-      <div className="text-2xl leading-none">{a.emoji}</div>
-      <div className="mt-0.5 text-[11px] font-bold" style={{ color: a.color, fontFamily: "Fredoka, system-ui, sans-serif" }}>
-        {a.name}
-      </div>
-      <div className="text-[9px] leading-tight mt-0.5" style={{ color: a.color, opacity: 0.85 }}>
-        {a.tagline}
-      </div>
-    </div>
-  );
-};
-
-/* ---------- School card ---------- */
 const SchoolCard = ({ school, index }: { school: TopFiveSchool; index: number }) => {
   const [mounted, setMounted] = useState(false);
   const [barWidth, setBarWidth] = useState(0);
-
   useEffect(() => {
     const t1 = setTimeout(() => setMounted(true), index * 180);
     const t2 = setTimeout(() => setBarWidth((school.score ?? 0) * 10), index * 180 + 300);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-    };
+    return () => { clearTimeout(t1); clearTimeout(t2); };
   }, [index, school.score]);
 
   const score = school.score ?? 0;
   const animatedScore = useCountUp(score, 1100, index * 180 + 200);
-  const scoreColor = score >= 7 ? "hsl(var(--mint))" : score >= 5 ? "hsl(var(--gold))" : "hsl(var(--coral))";
-  const ratio =
-    school.median_earnings_10yr && school.estimated_annual_cost
-      ? school.median_earnings_10yr / school.estimated_annual_cost
-      : undefined;
+  const scoreColor = score >= 7 ? "hsl(var(--mint-bg))" : score >= 5 ? "hsl(var(--gold))" : "hsl(var(--coral))";
+  const ratio = ratioOf(school);
+  const tier = tierFromRatio(ratio);
   const ap = school.admission_probability ?? 0;
-  const apColor = ap >= 0.6 ? "hsl(var(--mint))" : ap >= 0.25 ? "hsl(var(--gold))" : "hsl(var(--coral))";
+  const apColor = ap >= 0.6 ? "hsl(var(--mint-bg))" : ap >= 0.25 ? "hsl(var(--gold))" : "hsl(var(--coral))";
   const netAfterAid =
     school.estimated_annual_cost && school.eligible_scholarships?.length
       ? school.estimated_annual_cost - 5000 * Math.min(school.eligible_scholarships.length, 3)
@@ -175,22 +125,17 @@ const SchoolCard = ({ school, index }: { school: TopFiveSchool; index: number })
     <div
       style={{
         opacity: mounted ? 1 : 0,
-        transform: mounted ? "translateY(0) rotate(0deg)" : "translateY(30px) rotate(-1.5deg)",
+        transform: mounted ? "translateY(0)" : "translateY(30px)",
         transition: "opacity 500ms cubic-bezier(0.34, 1.56, 0.64, 1), transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1)",
-        background: "linear-gradient(180deg, hsl(var(--cream)) 0%, white 100%)",
       }}
-      className="rounded-3xl border-2 border-navy-deep/10 p-4 shadow-bubbly hover:-translate-y-1 hover:shadow-glow transition-all"
+      className="rounded-3xl border-2 border-navy/10 p-4 shadow-bubbly bg-white hover:-translate-y-1 hover:shadow-glow transition-all"
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-bold text-coral" style={{ fontFamily: "Fredoka, system-ui, sans-serif" }}>
-            #{index + 1} pick
-          </div>
-          <h3 className="font-display text-base font-bold text-navy leading-tight truncate">
-            {school.school_name}
-          </h3>
+          <div className="text-xs font-extrabold text-coral">#{index + 1} pick</div>
+          <h3 className="font-display text-base text-navy leading-tight truncate">{school.school_name}</h3>
           {(school.city || school.state) && (
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground font-semibold">
               📍 {[school.city, school.state].filter(Boolean).join(", ")}
             </p>
           )}
@@ -198,17 +143,14 @@ const SchoolCard = ({ school, index }: { school: TopFiveSchool; index: number })
         <CategoryStamp cat={school.admission_category} />
       </div>
 
-      {/* Vibe Check Score */}
       <div className="mt-3 mb-3">
         <div className="flex justify-between mb-1">
-          <span className="text-xs font-semibold text-navy" style={{ fontFamily: "Fredoka, system-ui, sans-serif" }}>
-            💘 Vibe Check Score
-          </span>
-          <span className="text-sm font-bold" style={{ color: scoreColor, fontFamily: "Fredoka, system-ui, sans-serif" }}>
+          <span className="text-xs font-extrabold text-navy">💘 Vibe Check Score</span>
+          <span className="text-sm font-extrabold" style={{ color: scoreColor }}>
             {animatedScore.toFixed(1)}/10
           </span>
         </div>
-        <div className="h-3 rounded-full bg-muted overflow-hidden border border-navy-deep/10">
+        <div className="h-3 rounded-full bg-muted overflow-hidden border border-navy/10">
           <div
             className="h-full rounded-full"
             style={{
@@ -220,41 +162,35 @@ const SchoolCard = ({ school, index }: { school: TopFiveSchool; index: number })
         </div>
       </div>
 
-      {/* 2x3 illustrated tiles */}
-      <div className="grid grid-cols-3 gap-2">
-        <Tile label="What It'll Cost Ya" emoji="💰" value={fmtMoney(school.estimated_annual_cost)} accent="hsl(var(--coral))" />
-        <Tile label="Net After Aid" emoji="🎁" value={fmtMoney(netAfterAid)} accent="hsl(var(--gold))" />
+      <div className="grid grid-cols-3 gap-2 mb-3">
+        <Tile label="Cost" emoji="💰" value={fmtMoney(school.estimated_annual_cost)} accent="hsl(var(--coral))" />
+        <Tile label="After Aid" emoji="🎁" value={fmtMoney(netAfterAid)} accent="hsl(var(--gold))" />
         <Tile
-          label="Chance of Getting In"
+          label="Admit"
           emoji="🚪"
           value={fmtPct(school.admission_probability)}
           accent={apColor}
           extra={
             <div className="mt-1 mx-auto h-1.5 rounded-full bg-muted overflow-hidden" style={{ width: 60 }}>
-              <div
-                className="h-full"
-                style={{
-                  width: `${Math.min(ap * 100, 100)}%`,
-                  background: apColor,
-                  transition: "width 0.8s ease-out",
-                }}
-              />
+              <div className="h-full" style={{ width: `${Math.min(ap * 100, 100)}%`, background: apColor, transition: "width 0.8s ease-out" }} />
             </div>
           }
         />
-        <Tile label="10-Year Glow-Up" emoji="🚀" value={fmtMoney(school.median_earnings_10yr)} accent="hsl(var(--mint))" />
-        <Tile label="Diploma Odds" emoji="🎓" value={fmtPct(school.completion_rate)} accent="hsl(var(--sky))" />
-        <AnimalTile ratio={ratio} />
+        <Tile label="10yr 🚀" emoji="🚀" value={fmtMoney(school.median_earnings_10yr)} accent="hsl(var(--mint-bg))" />
+        <Tile label="Grad" emoji="🎓" value={fmtPct(school.completion_rate)} accent="hsl(var(--sky))" />
+        <div className="flex items-center justify-center">
+          <ChibiTier tier={tier} size="sm" ratio={ratio} />
+        </div>
       </div>
 
       {school.eligible_scholarships && school.eligible_scholarships.length > 0 && (
-        <div className="mt-3 text-xs text-navy bg-gold/15 border border-gold/40 rounded-xl px-3 py-2">
-          💰 <span className="font-semibold">Scholarships:</span> {school.eligible_scholarships.slice(0, 2).join(", ")}
+        <div className="text-xs text-navy bg-[hsl(var(--gold)/0.18)] border-2 border-[hsl(var(--gold)/0.5)] rounded-xl px-3 py-2 font-semibold">
+          💰 Scholarships: {school.eligible_scholarships.slice(0, 2).join(", ")}
         </div>
       )}
       {school.why_recommended && (
-        <p className="mt-3 text-xs text-foreground/80 leading-relaxed border-t-2 border-dashed border-navy-deep/10 pt-3">
-          <span className="font-bold text-coral" style={{ fontFamily: "Fredoka, system-ui, sans-serif" }}>🦊 Why this one: </span>
+        <p className="mt-3 text-xs text-foreground/80 leading-relaxed border-t-2 border-dashed border-navy/10 pt-3">
+          <span className="font-extrabold text-coral">🦊 Why this one: </span>
           {school.why_recommended}
         </p>
       )}
@@ -262,7 +198,7 @@ const SchoolCard = ({ school, index }: { school: TopFiveSchool; index: number })
   );
 };
 
-/* ---------- Compare modal ---------- */
+/* Compare modal */
 function getBestInRow(values: number[], higherIsBetter: boolean) {
   const valid = values.map((v, i) => ({ v, i })).filter((x) => x.v > 0);
   if (!valid.length) return -1;
@@ -270,15 +206,14 @@ function getBestInRow(values: number[], higherIsBetter: boolean) {
   return valid.reduce((a, b) => (b.v < a.v ? b : a)).i;
 }
 
-const ROW_LABELS: { key: string; label: string; emoji: string }[] = [
-  { key: "category", label: "Adventure Tier", emoji: "🗺️" },
-  { key: "score", label: "Vibe Check Score", emoji: "💘" },
-  { key: "cost", label: "What It'll Cost Ya", emoji: "💰" },
-  { key: "earn", label: "10-Year Glow-Up", emoji: "🚀" },
-  { key: "grad", label: "Diploma Odds", emoji: "🎓" },
-  { key: "adm", label: "Chance of Getting In", emoji: "🚪" },
-  { key: "cp", label: "DearUni Verdict", emoji: "🏆" },
-  { key: "scholar", label: "Scholarships", emoji: "🎁" },
+const ROW_LABELS: { key: string; label: string }[] = [
+  { key: "category", label: "Tier" },
+  { key: "score", label: "💘 Vibe Score" },
+  { key: "cost", label: "💰 Cost" },
+  { key: "earn", label: "🚀 10yr Earnings" },
+  { key: "grad", label: "🎓 Grad Rate" },
+  { key: "adm", label: "🚪 Admission %" },
+  { key: "scholar", label: "🎁 Scholarships" },
 ];
 
 const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; open: boolean; onClose: () => void }) => {
@@ -295,7 +230,7 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
     .filter((x) => x.v > 0)
     .reduce((a, b) => (b.d < a.d ? b : a), { d: Infinity, i: -1, v: 0 }).i;
 
-  const HL = "hsl(var(--mint) / 0.18)";
+  const HL = "hsl(var(--mint-bg) / 0.18)";
 
   const copySummary = () => {
     const lines = ["📊 DearUni — Top 5 Comparison", ""];
@@ -313,45 +248,24 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
 
   const renderCell = (rowKey: string, s: TopFiveSchool, i: number) => {
     switch (rowKey) {
-      case "category":
-        return <CategoryStamp cat={s.admission_category} />;
+      case "category": return <CategoryStamp cat={s.admission_category} />;
       case "score":
         return (
-          <span className="font-bold" style={{ color: "hsl(var(--coral))", fontFamily: "Fredoka, system-ui, sans-serif" }}>
+          <span className="font-extrabold" style={{ color: "hsl(var(--coral))" }}>
             {(s.score ?? 0).toFixed(1)}/10
           </span>
         );
-      case "cost":
-        return <span style={{ fontWeight: i === bestCost ? 700 : 500 }}>{fmtMoney(s.estimated_annual_cost)}</span>;
-      case "earn":
-        return <span style={{ fontWeight: i === bestEarn ? 700 : 500 }}>{fmtMoney(s.median_earnings_10yr)}</span>;
-      case "grad":
-        return <span style={{ fontWeight: i === bestGrad ? 700 : 500 }}>{fmtPct(s.completion_rate)}</span>;
-      case "adm":
-        return <span style={{ fontWeight: i === bestAdm ? 700 : 500 }}>{fmtPct(s.admission_probability)}</span>;
-      case "cp": {
-        const a = getAnimal(
-          s.median_earnings_10yr && s.estimated_annual_cost
-            ? s.median_earnings_10yr / s.estimated_annual_cost
-            : undefined,
-        );
-        return (
-          <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-full" style={{ background: a.bg, border: `1.5px solid ${a.color}66` }}>
-            <span className="text-base">{a.emoji}</span>
-            <span className="text-xs font-bold" style={{ color: a.color, fontFamily: "Fredoka, system-ui, sans-serif" }}>
-              {a.name}
-            </span>
-          </div>
-        );
-      }
+      case "cost": return <span style={{ fontWeight: i === bestCost ? 800 : 600 }}>{fmtMoney(s.estimated_annual_cost)}</span>;
+      case "earn": return <span style={{ fontWeight: i === bestEarn ? 800 : 600 }}>{fmtMoney(s.median_earnings_10yr)}</span>;
+      case "grad": return <span style={{ fontWeight: i === bestGrad ? 800 : 600 }}>{fmtPct(s.completion_rate)}</span>;
+      case "adm": return <span style={{ fontWeight: i === bestAdm ? 800 : 600 }}>{fmtPct(s.admission_probability)}</span>;
       case "scholar":
         return (
           <span className="text-xs text-muted-foreground">
             {s.eligible_scholarships?.length ? s.eligible_scholarships.slice(0, 2).join(", ") : "—"}
           </span>
         );
-      default:
-        return null;
+      default: return null;
     }
   };
 
@@ -365,50 +279,48 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
 
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-w-[920px] w-[95vw] p-0 overflow-hidden rounded-3xl border-2 border-navy-deep/10 bubble-pop">
-        <div
-          className="px-5 py-4 border-b-2 border-dashed border-navy-deep/10 flex items-center justify-between"
-          style={{ background: "var(--gradient-sunrise)" }}
-        >
-          <h2 className="font-display text-lg font-bold text-white drop-shadow">
-            🗺️ Side-by-Side Adventure Map
-          </h2>
-          <Button variant="secondary" size="sm" onClick={copySummary} className="rounded-full font-bold">
+      <DialogContent className="max-w-[920px] w-[95vw] p-0 overflow-hidden rounded-3xl border-2 border-navy/10 bubble-pop">
+        <div className="px-5 py-4 flex items-center justify-between bg-[hsl(var(--mint-bg))]">
+          <h2 className="font-display text-lg text-white">🗺️ Side-by-Side Map</h2>
+          <Button variant="secondary" size="sm" onClick={copySummary} className="rounded-full font-extrabold">
             <Download className="h-4 w-4 mr-1" /> Copy Summary
           </Button>
         </div>
-        <div className="overflow-auto max-h-[75vh] bg-cream">
+        <div className="overflow-auto max-h-[75vh] bg-white">
           <table className="w-full text-sm border-collapse">
             <thead>
-              <tr>
-                <th className="sticky left-0 bg-cream text-left p-3 font-bold text-xs uppercase text-navy z-10" style={{ fontFamily: "Fredoka, system-ui, sans-serif" }}>
+              <tr className="bg-[hsl(var(--mint-soft))]">
+                <th className="sticky left-0 bg-[hsl(var(--mint-soft))] text-left p-3 font-extrabold text-xs uppercase text-navy z-10 min-w-[120px]">
                   Metric
                 </th>
-                {schools.map((s, i) => (
-                  <th
-                    key={i}
-                    className="p-3 text-left font-semibold text-navy border-l border-navy-deep/10 min-w-[150px] transition-colors hover:bg-gold/10"
-                  >
-                    <div className="text-xs font-bold text-coral" style={{ fontFamily: "Fredoka, system-ui, sans-serif" }}>#{i + 1}</div>
-                    <div className="truncate text-sm font-display">{s.school_name}</div>
-                  </th>
-                ))}
+                {schools.map((s, i) => {
+                  const tier = tierFromRatio(ratioOf(s));
+                  return (
+                    <th key={i} className="p-3 text-center font-extrabold text-navy border-l border-navy/10 min-w-[160px] transition-colors hover:bg-[hsl(var(--mint-bg)/0.08)]">
+                      <div className="flex flex-col items-center gap-1">
+                        {tier.img ? (
+                          <img src={tier.img} alt={tier.name} width={48} height={48} loading="lazy" className="w-12 h-12" draggable={false} />
+                        ) : (
+                          <div className="w-12 h-12 flex items-center justify-center text-3xl">🐾</div>
+                        )}
+                        <div className="text-xs font-extrabold text-coral">#{i + 1}</div>
+                        <div className="truncate text-sm font-display max-w-[140px]" title={s.school_name}>{s.school_name}</div>
+                      </div>
+                    </th>
+                  );
+                })}
               </tr>
             </thead>
             <tbody>
               {ROW_LABELS.map((row, ri) => (
-                <tr key={row.key} className="stagger-up" style={{ animationDelay: `${ri * 70}ms` }}>
-                  <td
-                    className="sticky left-0 bg-cream p-3 font-bold text-xs uppercase text-navy border-t border-navy-deep/10 z-10"
-                    style={{ fontFamily: "Fredoka, system-ui, sans-serif" }}
-                  >
-                    <span className="mr-1">{row.emoji}</span>
+                <tr key={row.key} className={`stagger-up ${ri % 2 === 1 ? "bg-[hsl(var(--mint-soft))/40]" : ""}`} style={{ animationDelay: `${ri * 70}ms` }}>
+                  <td className="sticky left-0 bg-white p-3 font-extrabold text-xs uppercase text-navy border-t border-navy/10 z-10">
                     {row.label}
                   </td>
                   {schools.map((s, i) => (
                     <td
                       key={i}
-                      className="p-3 border-l border-t border-navy-deep/10 transition-colors hover:bg-gold/10"
+                      className="p-3 text-center border-l border-t border-navy/10 transition-colors hover:bg-[hsl(var(--mint-bg)/0.08)]"
                       style={{ background: isBestRow(row.key, i) ? HL : undefined }}
                     >
                       {renderCell(row.key, s, i)}
@@ -428,45 +340,37 @@ const ResultsPanel = ({ topFive, onClose, onNewSearch, onAskFollowUp }: Props) =
   const [compareOpen, setCompareOpen] = useState(false);
 
   return (
-    <div className="h-full flex flex-col bg-cream border-l-2 border-navy-deep/10 animate-fade-in">
-      <div
-        className="p-5 border-b-2 border-dashed border-navy-deep/10 flex items-center justify-between"
-        style={{ background: "var(--gradient-sunrise)" }}
-      >
-        <h2 className="font-display text-xl font-bold text-white drop-shadow">
-          🎓 Your Perfect 5 Matches
-        </h2>
+    <div className="h-full flex flex-col bg-white border-l-2 border-navy/10 animate-fade-in">
+      <div className="p-5 flex items-center justify-between bg-[hsl(var(--mint-bg))]">
+        <h2 className="font-display text-xl text-white">🎓 Your Perfect 5 Matches</h2>
         <Button variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/20 rounded-full">
           <X className="h-5 w-5" />
         </Button>
       </div>
-      <div className="flex-1 overflow-y-auto p-5 space-y-4">
+      <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[hsl(var(--mint-soft))/40]">
         {!topFive || topFive.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            Results will appear here once the agent finishes ranking.
-          </p>
+          <p className="text-sm text-muted-foreground">Results will appear here once the agent finishes ranking.</p>
         ) : (
           topFive.map((s, i) => <SchoolCard key={s.school_name + i} school={s} index={i} />)
         )}
       </div>
 
       {topFive && topFive.length > 0 && (
-        <div className="flex gap-2 p-3 border-t-2 border-dashed border-navy-deep/10 bg-white">
+        <div className="flex gap-2 p-3 border-t-2 border-dashed border-navy/10 bg-white">
           <Button
             size="sm"
-            className="flex-1 rounded-full font-bold text-white shadow-glow hover:scale-[1.02] transition-transform"
-            style={{ background: "var(--gradient-sunrise)" }}
+            className="flex-1 rounded-full font-extrabold text-white shadow-glow hover:scale-[1.02] transition-transform bg-coral hover:bg-coral/90"
             onClick={() => setCompareOpen(true)}
           >
             <BarChart3 className="h-4 w-4 mr-1" /> Compare All 5
           </Button>
           {onNewSearch && (
-            <Button size="sm" variant="outline" className="rounded-full font-bold border-2" onClick={onNewSearch}>
+            <Button size="sm" variant="outline" className="rounded-full font-extrabold border-2" onClick={onNewSearch}>
               <RotateCw className="h-4 w-4 mr-1" /> New
             </Button>
           )}
           {onAskFollowUp && (
-            <Button size="sm" variant="outline" className="rounded-full font-bold border-2" onClick={onAskFollowUp}>
+            <Button size="sm" variant="outline" className="rounded-full font-extrabold border-2" onClick={onAskFollowUp}>
               <MessageCircle className="h-4 w-4 mr-1" /> Ask
             </Button>
           )}

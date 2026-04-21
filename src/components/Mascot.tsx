@@ -1,31 +1,29 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
-import mascotImg from "@/assets/mascot-panda.png";
+import foxImg from "@/assets/chibi-fox.png";
 
 type Tip = { text: string; emoji?: string };
 
 const tipsByRoute: Record<string, Tip[]> = {
   "/": [
-    { text: "嗨!準備好找出你的完美學校了嗎?", emoji: "🐼" },
-    { text: "告訴我你的故事 — 我來找出你的 Top 5!", emoji: "✨" },
+    { text: "Hey there! Let's find your perfect school!", emoji: "🎓" },
+    { text: "Tell me your story — I'll find your Top 5!", emoji: "✨" },
   ],
   "/match": [
-    { text: "走吧!一起去尋找你的夢想學校!", emoji: "🗺️" },
-    { text: "填好個人資料,然後按下 Find My Top 5!", emoji: "🎯" },
-    { text: "小提示 — 細節越多,配對越準!", emoji: "🤫" },
+    { text: "Let's go on an adventure to find your dream school!", emoji: "🗺️" },
+    { text: "Fill in your profile, then hit Find My Top 5!", emoji: "🎯" },
+    { text: "Psst — the more details, the smarter the match.", emoji: "🤫" },
   ],
   "/about": [
-    { text: "我們做這個,是為了讓「找學校」不再可怕。", emoji: "💛" },
+    { text: "We built this so finding 'the one' isn't terrifying.", emoji: "💛" },
   ],
 };
 
-type Props = {
-  tip?: string;
-};
+type Props = { tip?: string };
 
 export const MascotImage = ({ size = 88 }: { size?: number }) => (
   <img
-    src={mascotImg}
+    src={foxImg}
     alt="DearUni mascot"
     width={size}
     height={size}
@@ -34,7 +32,7 @@ export const MascotImage = ({ size = 88 }: { size?: number }) => (
   />
 );
 
-// Backwards compat for any old import
+// Backwards compat
 export const FoxSVG = MascotImage;
 
 const Mascot = ({ tip }: Props) => {
@@ -56,8 +54,8 @@ const Mascot = ({ tip }: Props) => {
       {open && (
         <div
           key={message}
-          className="bubble-pop relative max-w-[220px] rounded-2xl bg-white text-navy text-sm font-medium px-4 py-3 shadow-bubbly border-2 border-navy-deep/10 pointer-events-auto"
-          style={{ fontFamily: 'Fredoka, system-ui, sans-serif' }}
+          className="bubble-pop relative max-w-[220px] rounded-2xl bg-white text-navy text-sm font-bold px-4 py-3 shadow-bubbly border-2 border-navy/10 pointer-events-auto"
+          style={{ fontFamily: "Nunito, system-ui, sans-serif" }}
         >
           {message}
           <button
@@ -67,7 +65,7 @@ const Mascot = ({ tip }: Props) => {
           >
             ×
           </button>
-          <div className="absolute -bottom-2 right-6 w-4 h-4 bg-white border-r-2 border-b-2 border-navy-deep/10 rotate-45" />
+          <div className="absolute -bottom-2 right-6 w-4 h-4 bg-white border-r-2 border-b-2 border-navy/10 rotate-45" />
         </div>
       )}
       <button
