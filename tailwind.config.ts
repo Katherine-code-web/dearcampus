@@ -14,18 +14,34 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ['"Playfair Display"', 'Georgia', 'serif'],
-        sans: ['"DM Sans"', 'system-ui', 'sans-serif'],
+        display: ['"Fredoka"', '"Nunito"', 'system-ui', 'sans-serif'],
+        sans: ['"Inter"', '"DM Sans"', 'system-ui', 'sans-serif'],
       },
       colors: {
-        navy: "hsl(var(--navy))",
+        navy: {
+          DEFAULT: "hsl(var(--navy))",
+          deep: "hsl(var(--navy-deep))",
+        },
         indigo: "hsl(var(--indigo))",
         teal: {
           DEFAULT: "hsl(var(--teal))",
           light: "hsl(var(--teal-light))",
         },
-        gold: "hsl(var(--gold))",
-        coral: "hsl(var(--coral))",
+        gold: {
+          DEFAULT: "hsl(var(--gold))",
+          soft: "hsl(var(--gold-soft))",
+        },
+        coral: {
+          DEFAULT: "hsl(var(--coral))",
+          soft: "hsl(var(--coral-soft))",
+        },
+        mint: {
+          DEFAULT: "hsl(var(--mint))",
+          soft: "hsl(var(--mint-soft))",
+        },
+        grape: "hsl(var(--grape))",
+        sky: "hsl(var(--sky))",
+        cream: "hsl(var(--cream))",
         surface: "hsl(var(--surface))",
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
