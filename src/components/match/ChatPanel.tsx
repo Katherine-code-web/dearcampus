@@ -156,6 +156,22 @@ const MessageBubble = ({ message, onQuickReply }: { message: ChatMessage; onQuic
           />
         )}
 
+        {/* Quick replies */}
+        {message.quickReplies && message.quickReplies.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {message.quickReplies.map((qr, i) => (
+              <button
+                key={i}
+                onClick={() => onQuickReply?.(qr.prompt)}
+                className="inline-flex items-center gap-1 text-xs font-extrabold px-3 py-1.5 rounded-full text-white shadow-sm hover:scale-105 transition-transform"
+                style={{ background: "hsl(var(--coral))" }}
+              >
+                {qr.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Late thinking pulse (after some tools/content already streamed) */}
         {message.thinking && !showThinking && (
           <div className="text-xs text-muted-foreground flex items-center gap-1 pl-2">
