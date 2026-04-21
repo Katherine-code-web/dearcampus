@@ -62,6 +62,11 @@ const MatchInner = () => {
 
   const handleNewSearch = () => {
     if (confirm("Start a new search? This will reload the page and clear your chat.")) {
+      try {
+        localStorage.removeItem("dearuni_saved_schools");
+      } catch {
+        /* ignore */
+      }
       window.location.reload();
     }
   };
