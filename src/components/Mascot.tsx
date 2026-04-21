@@ -37,7 +37,7 @@ export const MascotImage = ({ size = 88 }: { size?: number }) => (
 // Backwards compat for any old import
 export const FoxSVG = MascotImage;
 
-const Mascot = ({ tip, variant = "fox" }: Props) => {
+const Mascot = ({ tip }: Props) => {
   const location = useLocation();
   const pool = tipsByRoute[location.pathname] ?? tipsByRoute["/"];
   const [idx, setIdx] = useState(0);
@@ -75,7 +75,7 @@ const Mascot = ({ tip, variant = "fox" }: Props) => {
         className="mascot-bob pointer-events-auto cursor-pointer drop-shadow-xl"
         aria-label="Toggle mascot tip"
       >
-        <FoxSVG size={72} />
+        <MascotImage size={96} />
       </button>
     </div>
   );
