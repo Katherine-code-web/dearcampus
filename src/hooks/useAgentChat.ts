@@ -94,6 +94,7 @@ export const useAgentChat = () => {
   const [isStreaming, setIsStreaming] = useState(false);
   const [requestCount, setRequestCount] = useState(0);
   const [topFive, setTopFive] = useState<TopFiveSchool[] | null>(null);
+  const originalTopFiveRef = useRef<TopFiveSchool[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
