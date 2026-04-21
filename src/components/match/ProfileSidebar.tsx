@@ -264,6 +264,20 @@ const ProfileSidebar = ({ onSendProfile }: Props) => {
           </Popover>
         </Field>
 
+        {/* Extracurriculars */}
+        <Field label="🏃 Extracurriculars (optional)">
+          <Textarea
+            placeholder="e.g. Debate team captain, robotics club, volunteer tutor…"
+            value={profile.extracurriculars}
+            onChange={(e) => update("extracurriculars", e.target.value)}
+            rows={3}
+            className="resize-none text-sm"
+          />
+          <p className="text-xs text-muted-foreground mt-2">
+            Adding activities can boost your Admission Fit score (+5%).
+          </p>
+        </Field>
+
         {/* Priority Weights */}
         <div>
           <h3 className="text-sm font-semibold text-foreground mb-1">
@@ -295,6 +309,9 @@ const ProfileSidebar = ({ onSendProfile }: Props) => {
             />
           </div>
         </div>
+
+        {/* Profile Strength panel — live readout */}
+        <ProfileStrengthPanel />
       </div>
 
       {/* Footer CTA */}
@@ -303,15 +320,33 @@ const ProfileSidebar = ({ onSendProfile }: Props) => {
           value={profile.tierStrategy}
           onChange={(next) => setProfile((p) => ({ ...p, tierStrategy: next }))}
         />
-        <Button
-          onClick={() => onSendProfile(composeProfileMessage(profile))}
-          disabled={!strategyBalanced}
-          className="w-full gradient-teal text-white font-semibold py-6 text-base shadow-glow hover:scale-[1.01] transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span className="block">
+                <Button
+                  onClick={() => onSendProfile(composeProfileMessage(profile))}
+                  disabled={buttonDisabled}
+                  className="w-full gradient-teal text-white font-semibold py-6 text-base shadow-glow hover:scale-[1.01] transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  🎯 Find My Top 5
+                </Button>
+              </span>
+            </TooltipTrigger>
+            {gate === "blocked" && (
+              <TooltipContent side="top">
+                Fill in GPA and SAT to get accurate matches
+              </TooltipContent>
+            )}
+          </Tooltip>
+        </TooltipProvider>
+        <p
+          className={cn(
+            "text-xs text-center",
+            gate === "warning" && strategyBalanced ? "text-coral-warm font-medium" : "text-muted-foreground",
+          )}
         >
-          🎯 Find My Top 5
-        </Button>
-        <p className="text-xs text-muted-foreground text-center">
-          {strategyBalanced ? "or describe yourself in the chat →" : "Balance your strategy to 5 schools first"}
+          {footerHint}
         </p>
       </div>
     </div>
