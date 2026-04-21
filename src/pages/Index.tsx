@@ -1,7 +1,7 @@
 import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import StatsBar from "@/components/StatsBar";
-import Mascot, { MascotImage } from "@/components/Mascot";
+import Mascot from "@/components/Mascot";
 import Particles from "@/components/Particles";
 
 const features = [
@@ -41,9 +41,6 @@ const Index = () => {
       <section className="relative min-h-screen gradient-hero flex items-center justify-center overflow-hidden">
         <Particles count={22} />
         <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[600px] rounded-full bg-coral/20 blur-3xl pointer-events-none" />
-        <div className="absolute bottom-6 left-6 opacity-90 hidden md:block drop-shadow-2xl mascot-bob">
-          <MascotImage size={200} />
-        </div>
 
         <div className="relative max-w-5xl mx-auto px-6 text-center pt-24 pb-16">
           <div className="inline-block mb-6 px-4 py-1.5 rounded-full bg-white/15 backdrop-blur border border-white/30 text-white/90 text-sm font-semibold animate-fade-up">
