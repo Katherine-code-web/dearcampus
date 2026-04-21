@@ -15,9 +15,10 @@ import {
   fastwebSchoolSearch,
   filterSchoolScholarships,
   formatLocation,
+  roiBasisLabel,
   tierBorderColor,
 } from "@/lib/schoolHelpers";
-import type { TopFiveSchool } from "@/hooks/useAgentChat";
+import type { MajorSalary, TopFiveSchool } from "@/hooks/useAgentChat";
 import type { TierStrategy } from "@/lib/strategy";
 
 type Props = {
