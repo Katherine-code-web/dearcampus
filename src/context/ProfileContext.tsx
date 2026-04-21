@@ -72,6 +72,7 @@ export type Profile = {
   gpa: number;
   budget: number;
   field: string;
+  extracurriculars: string;
   weights: PriorityWeights;
   tierStrategy: TierStrategy;
 };
@@ -83,6 +84,7 @@ export const defaultProfile: Profile = {
   gpa: 3.0,
   budget: 40000,
   field: "",
+  extracurriculars: "",
   weights: { cost: 3, employment: 3, prestige: 3, admission: 3 },
   tierStrategy: DEFAULT_STRATEGY,
 };
@@ -132,6 +134,9 @@ export const composeProfileMessage = (p: Profile): string => {
   parts.push(`with a GPA of ${p.gpa.toFixed(1)} and an SAT score of ${p.sat}`);
   parts.push(`I'm interested in studying ${p.field || "an unspecified field"}`);
   parts.push(`My annual budget is around $${p.budget.toLocaleString()}`);
+  if (p.extracurriculars.trim()) {
+    parts.push(`My extracurricular activities include: ${p.extracurriculars.trim()}`);
+  }
   const w = p.weights;
   parts.push(
     `My priorities (1-5 scale) — cost: ${w.cost}, employment outcomes: ${w.employment}, prestige: ${w.prestige}, admission fit: ${w.admission}`
