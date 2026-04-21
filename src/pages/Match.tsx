@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import Navbar from "@/components/Navbar";
+import Mascot from "@/components/Mascot";
 import ProfileSidebar from "@/components/match/ProfileSidebar";
 import ChatPanel from "@/components/match/ChatPanel";
 import ResultsPanel from "@/components/match/ResultsPanel";
@@ -132,6 +133,7 @@ const MatchInner = () => {
           onSend={handleSend}
         />
       </div>
+      <Mascot />
     </div>
   );
 };

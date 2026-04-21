@@ -1,59 +1,68 @@
 import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import StatsBar from "@/components/StatsBar";
+import Mascot, { FoxSVG } from "@/components/Mascot";
+import Particles from "@/components/Particles";
 
 const features = [
   {
-    icon: "🎓",
-    title: "Smart Matching",
-    desc: "AI analyzes employment outcomes, tuition, and admission chances.",
+    icon: "🦊",
+    title: "Smart Sniffing",
+    desc: "Our AI sniffs out employment outcomes, tuition, and admission chances so you don't have to.",
+    bg: "hsl(var(--coral) / 0.12)",
+    ring: "hsl(var(--coral))",
   },
   {
     icon: "🌍",
-    title: "Nationality-Aware",
-    desc: "Cost analysis adjusted for international vs domestic students.",
+    title: "Globe-Trotter Friendly",
+    desc: "Cost analysis tuned for international or domestic students — no surprises.",
+    bg: "hsl(var(--mint) / 0.18)",
+    ring: "hsl(var(--mint))",
   },
   {
-    icon: "💰",
-    title: "Scholarship Finder",
-    desc: "Discovers grants and aid you're actually eligible for.",
+    icon: "🎁",
+    title: "Scholarship Treasure",
+    desc: "Discovers grants and aid you're actually eligible for. Free money: found.",
+    bg: "hsl(var(--gold) / 0.18)",
+    ring: "hsl(var(--gold))",
   },
 ];
 
 const Index = () => {
   const scrollToFeatures = () => {
-    document
-      .getElementById("how-it-works")
-      ?.scrollIntoView({ behavior: "smooth" });
+    document.getElementById("how-it-works")?.scrollIntoView({ behavior: "smooth" });
   };
 
   return (
-    <div className="min-h-screen bg-surface">
+    <div className="min-h-screen bg-cream">
       <Navbar />
 
       {/* Hero */}
       <section className="relative min-h-screen gradient-hero flex items-center justify-center overflow-hidden">
-        {/* decorative glow */}
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[600px] rounded-full bg-teal/20 blur-3xl pointer-events-none" />
+        <Particles count={22} />
+        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[600px] rounded-full bg-coral/20 blur-3xl pointer-events-none" />
+        <div className="absolute bottom-10 left-10 opacity-80 hidden md:block">
+          <FoxSVG size={140} />
+        </div>
 
         <div className="relative max-w-5xl mx-auto px-6 text-center pt-24 pb-16">
+          <div className="inline-block mb-6 px-4 py-1.5 rounded-full bg-white/15 backdrop-blur border border-white/30 text-white/90 text-sm font-semibold animate-fade-up">
+            🗺️ Your epic college quest starts here
+          </div>
           <h1 className="font-display text-5xl md:text-7xl font-bold text-white leading-tight animate-fade-up">
             Dear Future Me, <br className="hidden md:block" />
-            <span className="bg-gradient-to-r from-teal-light to-gold bg-clip-text text-transparent">
+            <span className="bg-gradient-to-r from-gold via-coral-soft to-mint bg-clip-text text-transparent">
               I found the perfect university.
             </span>
           </h1>
           <p
-            className="mt-6 text-lg md:text-xl text-white/80 max-w-2xl mx-auto animate-fade-up"
+            className="mt-6 text-lg md:text-xl text-white/85 max-w-2xl mx-auto animate-fade-up"
             style={{ animationDelay: "150ms" }}
           >
             Tell us your story. We'll find the 5 schools worth applying to.
           </p>
 
-          <div
-            className="mt-8 flex justify-center animate-fade-up"
-            style={{ animationDelay: "300ms" }}
-          >
+          <div className="mt-8 flex justify-center animate-fade-up" style={{ animationDelay: "300ms" }}>
             <StatsBar />
           </div>
 
@@ -63,13 +72,13 @@ const Index = () => {
           >
             <Link
               to="/match"
-              className="gradient-teal text-white text-lg font-semibold px-8 py-4 rounded-xl shadow-glow hover:scale-[1.03] transition-transform"
+              className="gradient-sunrise text-white text-lg font-bold px-8 py-4 rounded-full shadow-glow hover:scale-[1.05] hover:rotate-[-1deg] transition-transform"
             >
-              Start Matching →
+              ✨ Start the Quest →
             </Link>
             <button
               onClick={scrollToFeatures}
-              className="border border-white/40 text-white text-lg font-semibold px-8 py-4 rounded-xl hover:bg-white/10 transition-colors"
+              className="border-2 border-white/40 text-white text-lg font-semibold px-8 py-4 rounded-full hover:bg-white/10 transition-colors"
             >
               How It Works ↓
             </button>
@@ -78,30 +87,28 @@ const Index = () => {
       </section>
 
       {/* Features */}
-      <section id="how-it-works" className="py-24 px-6 bg-surface">
-        <div className="max-w-6xl mx-auto">
-          <h2 className="font-display text-3xl md:text-5xl font-bold text-center text-foreground mb-4">
-            How It Works
+      <section id="how-it-works" className="py-24 px-6 bg-cream relative overflow-hidden">
+        <div className="absolute -top-20 -right-20 w-80 h-80 rounded-full bg-coral/10 blur-3xl pointer-events-none" />
+        <div className="absolute -bottom-20 -left-20 w-80 h-80 rounded-full bg-mint/10 blur-3xl pointer-events-none" />
+
+        <div className="max-w-6xl mx-auto relative">
+          <h2 className="font-display text-3xl md:text-5xl font-bold text-center text-navy mb-4">
+            Three Paws, One Perfect Match 🐾
           </h2>
           <p className="text-center text-muted-foreground mb-14 max-w-2xl mx-auto">
-            Three intelligent layers working together to surface your best-fit
-            schools.
+            Three intelligent layers working together to surface your best-fit schools.
           </p>
 
           <div className="grid md:grid-cols-3 gap-6">
             {features.map((f, i) => (
               <div
                 key={f.title}
-                className="glass-card rounded-2xl p-8 shadow-card hover:-translate-y-1 transition-transform animate-fade-up"
-                style={{ animationDelay: `${i * 200}ms` }}
+                className="rounded-3xl p-8 shadow-bubbly tilt-hover animate-fade-up bg-white border-2"
+                style={{ animationDelay: `${i * 200}ms`, borderColor: f.ring + "55", background: `linear-gradient(180deg, ${f.bg} 0%, white 100%)` }}
               >
-                <div className="text-4xl mb-4">{f.icon}</div>
-                <h3 className="font-display text-2xl font-bold text-foreground mb-2">
-                  {f.title}
-                </h3>
-                <p className="text-muted-foreground leading-relaxed">
-                  {f.desc}
-                </p>
+                <div className="text-5xl mb-4">{f.icon}</div>
+                <h3 className="font-display text-2xl font-bold text-navy mb-2">{f.title}</h3>
+                <p className="text-foreground/75 leading-relaxed">{f.desc}</p>
               </div>
             ))}
           </div>
@@ -109,12 +116,14 @@ const Index = () => {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-border py-8 px-6 bg-background">
+      <footer className="border-t-2 border-dashed border-navy-deep/10 py-8 px-6 bg-white">
         <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-sm text-muted-foreground">
-          <p>DearUni — Powered by College Scorecard & Claude AI</p>
+          <p className="font-semibold">✉️ DearUni — Powered by College Scorecard & Claude AI</p>
           <p className="opacity-70">✦ Made with love for students everywhere</p>
         </div>
       </footer>
+
+      <Mascot />
     </div>
   );
 };
