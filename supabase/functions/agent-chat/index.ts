@@ -63,14 +63,12 @@ IMPORTANT VALIDATION:
 - If a school name contains 'Pharmacy', 'Dental', 'Medical' and the student's field is not health-related, skip that school.
 
 RECOMMENDATION BALANCE RULES (CRITICAL):
-- Your Top 5 MUST include a mix of admission categories:
-  * At most 2 Reach schools (admission probability < 25%)
-  * At least 1-2 Target schools (admission probability 25-60%)
-  * At least 1 Safety school (admission probability > 60%)
-- If ALL candidates from search are Reach for this student, do a SECOND search with higher acceptance rate schools. Look for schools with admission rates above 40%.
+- The student's profile JSON includes a tier_strategy with desired counts of Safety/Target/Reach schools (always summing to 5).
+- You MUST honor this exact mix in your Top 5. Pass tier_targets to rank_and_recommend so the tool enforces it server-side.
+- If the candidate pool is short on a tier (e.g. user wants 3 Safety but only 2 candidates qualify as Safety), do a SECOND search_candidate_schools (e.g. with higher acceptance-rate filter) to find more of that tier before finalizing.
 - Budget compliance: At least 3 of the Top 5 should be within the student's stated budget. Flag any school that exceeds budget.
-- For international students with GPA below 3.5, prioritize schools with admission rates above 30% as the core of recommendations. Still include 1-2 aspirational Reach schools, but be honest.
-- Never recommend 5 Reach schools. That sets unrealistic expectations.`;
+- For international students with GPA below 3.5, prioritize schools with admission rates above 30% as the core of recommendations.
+- Never silently override the user's tier_strategy. If you truly cannot fill a tier after retrying, mention this in your final summary.`;
 
 // ---------- CIP code mapping ----------
 const FIELD_TO_CIP: Record<string, string> = {
@@ -212,11 +210,20 @@ const TOOLS = [
   },
   {
     name: "rank_and_recommend",
-    description: "Rank candidate schools using weighted scores (value 30%, employment 25%, admission_fit 25%, cost 20%) and return the top 5 with explanations.",
+    description: "Rank candidate schools using weighted scores (value 30%, employment 25%, admission_fit 25%, cost 20%) and return the top 5. If tier_targets is provided, the returned 5 will exactly match {safety, target, reach} counts (filling shortfalls with best leftovers).",
     input_schema: {
       type: "object",
       properties: {
         student_profile: { type: "object" },
+        tier_targets: {
+          type: "object",
+          description: "Required tier mix for the Top 5. Counts must sum to 5.",
+          properties: {
+            safety: { type: "number" },
+            target: { type: "number" },
+            reach: { type: "number" },
+          },
+        },
         candidates: {
           type: "array",
           items: {
