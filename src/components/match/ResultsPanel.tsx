@@ -152,11 +152,13 @@ const SchoolCard = ({
   const aidEstimate = schoolScholarships.length
     ? 5000 * Math.min(schoolScholarships.length, 3)
     : 0;
-  const netAfterAid = cost && aidEstimate ? cost - aidEstimate : cost;
-  const savings = cost && netAfterAid ? cost - netAfterAid : 0;
+  const hasAid = !!(cost && netAfterAid && netAfterAid < cost);
+  const savings = hasAid ? (cost as number) - (netAfterAid as number) : 0;
   const roi = computeRoiScore(school);
   const borderLeft = tierBorderColor(school.admission_category);
   const location = formatLocation(school.city, school.state);
+  const admitBench = admitBenchmark(ap);
+  const aidBench = hasAid ? aidBenchmark(netAfterAid) : null;
 
   // Proactive Reach tip — fire once per school after card mounts.
   const [tipFired, setTipFired] = useState(false);
