@@ -8,12 +8,15 @@
  * incompatibly. Old payloads will be ignored on load (returns null).
  */
 
-const STORAGE_VERSION = 1;
+const STORAGE_VERSION = 2;
 
 export const STORAGE_KEYS = {
   profile: "dearuni_profile",
   strategy: "dearuni_strategy",
   schools: "dearuni_saved_schools",
+  chat: "dearuni_chat_history",
+  quota: "dearuni_quota",
+  tipsFired: "dearuni_tips_fired",
 } as const;
 
 /* ───────── Stored shapes ───────── */
@@ -39,8 +42,22 @@ export type StoredStrategy = {
 };
 
 export type StoredSchools = {
-  // Kept loose on purpose — TopFiveSchool shape may evolve.
   schools: unknown[];
+  updatedAt: string;
+};
+
+export type StoredChat = {
+  messages: unknown[];
+  updatedAt: string;
+};
+
+export type StoredQuota = {
+  used: number;
+  updatedAt: string;
+};
+
+export type StoredTipsFired = {
+  ids: string[];
   updatedAt: string;
 };
 
@@ -64,7 +81,6 @@ const writeKey = <T>(key: string, data: T): void => {
     const env: Envelope<T> = { v: STORAGE_VERSION, data };
     ls.setItem(key, JSON.stringify(env));
   } catch (err) {
-    // Quota exceeded / serialization failure — fail silent, this is a cache.
     console.warn(`[storage] failed to write ${key}`, err);
   }
 };
@@ -100,7 +116,6 @@ const stamp = () => new Date().toISOString();
 export function saveProfile(data: Omit<StoredProfile, "updatedAt">): void {
   writeKey<StoredProfile>(STORAGE_KEYS.profile, { ...data, updatedAt: stamp() });
 }
-
 export function loadProfile(): StoredProfile | null {
   return readKey<StoredProfile>(STORAGE_KEYS.profile);
 }
@@ -108,7 +123,6 @@ export function loadProfile(): StoredProfile | null {
 export function saveStrategy(data: Omit<StoredStrategy, "updatedAt">): void {
   writeKey<StoredStrategy>(STORAGE_KEYS.strategy, { ...data, updatedAt: stamp() });
 }
-
 export function loadStrategy(): StoredStrategy | null {
   return readKey<StoredStrategy>(STORAGE_KEYS.strategy);
 }
@@ -116,18 +130,49 @@ export function loadStrategy(): StoredStrategy | null {
 export function saveSchools(schools: unknown[]): void {
   writeKey<StoredSchools>(STORAGE_KEYS.schools, { schools, updatedAt: stamp() });
 }
-
 export function loadSchools(): StoredSchools | null {
   return readKey<StoredSchools>(STORAGE_KEYS.schools);
+}
+
+export function saveChat(messages: unknown[]): void {
+  writeKey<StoredChat>(STORAGE_KEYS.chat, { messages, updatedAt: stamp() });
+}
+export function loadChat(): StoredChat | null {
+  return readKey<StoredChat>(STORAGE_KEYS.chat);
+}
+
+export function saveQuota(used: number): void {
+  writeKey<StoredQuota>(STORAGE_KEYS.quota, { used, updatedAt: stamp() });
+}
+export function loadQuota(): StoredQuota | null {
+  return readKey<StoredQuota>(STORAGE_KEYS.quota);
+}
+
+export function saveTipsFired(ids: string[]): void {
+  writeKey<StoredTipsFired>(STORAGE_KEYS.tipsFired, { ids, updatedAt: stamp() });
+}
+export function loadTipsFired(): StoredTipsFired | null {
+  return readKey<StoredTipsFired>(STORAGE_KEYS.tipsFired);
+}
+
+/** Clears chat + quota + saved schools + tips-fired. Profile/strategy survive. */
+export function clearSearchSession(): void {
+  removeKey(STORAGE_KEYS.chat);
+  removeKey(STORAGE_KEYS.quota);
+  removeKey(STORAGE_KEYS.schools);
+  removeKey(STORAGE_KEYS.tipsFired);
 }
 
 export function clearAll(): void {
   removeKey(STORAGE_KEYS.profile);
   removeKey(STORAGE_KEYS.strategy);
   removeKey(STORAGE_KEYS.schools);
+  removeKey(STORAGE_KEYS.chat);
+  removeKey(STORAGE_KEYS.quota);
+  removeKey(STORAGE_KEYS.tipsFired);
 }
 
-/* ───────── Tiny debounce util (used by callers) ───────── */
+/* ───────── Tiny debounce util ───────── */
 
 export function debounce<T extends (...args: never[]) => void>(fn: T, ms: number): T {
   let timer: ReturnType<typeof setTimeout> | undefined;
