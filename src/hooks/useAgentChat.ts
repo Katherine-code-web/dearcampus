@@ -51,8 +51,22 @@ export type ChatMessage = {
   quickReplies?: QuickReply[];
 };
 
+export type MajorSalary = {
+  range: string;
+  min: number;
+  max: number;
+  median: number;
+  midpoint: number;
+  typical: string;
+  programs: string[];
+  totalGrads: number;
+  vs_national: "above" | "near" | "below";
+  source: string;
+};
+
 export type TopFiveSchool = {
   school_name: string;
+  unitid?: number;
   state?: string;
   city?: string;
   estimated_annual_cost?: number;
@@ -63,6 +77,9 @@ export type TopFiveSchool = {
   eligible_scholarships?: string[];
   why_recommended?: string;
   score?: number;
+  major_salary?: MajorSalary | null;
+  roi_score?: number;
+  roi_basis?: "major" | "all";
 };
 
 const MAX_REQUESTS = 10;

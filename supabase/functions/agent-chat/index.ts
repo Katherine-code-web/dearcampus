@@ -2,6 +2,7 @@
 // deno-lint-ignore-file no-explicit-any
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -29,6 +30,14 @@ DATA RULES:
 - ALWAYS use tools to get real data. Never guess statistics.
 - Be encouraging but realistic about admission chances.
 
+SALARY / EARNINGS RULES (CRITICAL):
+- When the rank_and_recommend result includes a "major_salary" object for a school, ALWAYS use it instead of the school's overall 10-year average.
+- ALWAYS report salaries as a RANGE using "min–max" format. NEVER give a single median, average, or "typical" number.
+  ✅ "Business grads at Bentley typically earn $53K–$87K in their first year."
+  ❌ "The median salary is $71,000." / "Average earnings are $65,000." / "You can expect $71K."
+- The range reminds the student that outcomes vary by individual and program.
+- If major_salary is null for a school, say: "I don't have major-specific data for [school] — their overall median is $X but [major] grads may differ significantly."
+
 EFFICIENT WORKFLOW — complete this in as few tool rounds as possible:
 
 Step 1: Call search_candidate_schools ONCE with the student's field.
@@ -44,7 +53,7 @@ Step 4: Similarly, call calculate_cost_by_nationality for those same 6-8 schools
         IN A SINGLE ROUND (multiple tool calls in one response).
         Pass the tuition data you already have from Step 1.
 
-Step 5: Call rank_and_recommend ONCE with all gathered data.
+Step 5: Call rank_and_recommend ONCE with all gathered data. CRITICAL: include `unitid` (= the `id` field from search_candidate_schools) on every candidate so we can fetch major-specific salary ranges from our database.
 
 Step 6: Write a clear, warm Top 5 summary. CRITICAL ORDERING RULE:
         - You MUST list the schools in EXACTLY the same order returned by rank_and_recommend's top_5 array.
@@ -112,10 +121,114 @@ const FIELD_TO_CIP: Record<string, string> = {
   "Philosophy & Religion": "38",
   "Liberal Arts & Humanities": "24",
   "History": "54",
-  "Interdisciplinary Studies": "30",
 };
 
-// ---------- Scholarships ----------
+// ---------- Major-specific salary (field_of_study table) ----------
+// CIP code prefixes per field-of-study label. Match with `cip_code LIKE 'XX%'`.
+const CIP_MAPPING: Record<string, string[]> = {
+  "Business/Management & MBA": ["52", "52.01", "52.02", "52.03", "52.08", "52.12", "52.14", "52.27"],
+  "Computer Science & Engineering": ["11", "11.01", "11.07", "14.09", "14.10", "14.19", "14.01"],
+  "Computer Science & IT": ["11", "11.01", "11.07"],
+  "Engineering": ["14", "14.01", "14.09", "14.10", "14.19"],
+  "Economics": ["45.06"],
+  "Pre-Med / Biology": ["26.01", "51.14", "26"],
+  "Biology & Life Sciences": ["26", "26.01"],
+  "Psychology": ["42.01", "42.27", "42"],
+  "Communications & Media": ["09.01", "09.04", "09.07"],
+  "Communication & Media": ["09.01", "09.04", "09.07"],
+  "Political Science & Law": ["45.10", "22.01"],
+  "Law & Legal Studies": ["22.01", "22"],
+  "Mathematics & Statistics": ["27.01", "27.05", "27"],
+  "Arts & Design": ["50.01", "50.04", "50.07"],
+  "Visual & Performing Arts": ["50", "50.01", "50.04", "50.07"],
+  "Education": ["13.01", "13.12"],
+  "Education & Teaching": ["13", "13.01", "13.12"],
+  "Nursing & Health Sciences": ["51.38", "51"],
+  "Medicine/Nursing & Health": ["51", "51.38", "51.14"],
+  "International Relations": ["45.09"],
+  "Social Sciences": ["45", "45.06", "45.09", "45.10"],
+};
+
+// National 1-yr-after-grad benchmark (USD) used for "above/near/below" tag.
+// College Scorecard field_of_study median across all programs ≈ $40K.
+const NATIONAL_AVG_EARN_1YR = 40000;
+
+type MajorSalary = {
+  range: string;
+  min: number;
+  max: number;
+  median: number;
+  midpoint: number;
+  typical: string;
+  programs: string[];
+  totalGrads: number;
+  vs_national: "above" | "near" | "below";
+  source: string;
+};
+
+async function getMajorSalary(
+  supabaseClient: ReturnType<typeof createClient>,
+  unitid: number,
+  fieldOfStudy: string,
+): Promise<MajorSalary | null> {
+  const prefixes = CIP_MAPPING[fieldOfStudy];
+  if (!prefixes || !prefixes.length || !unitid) return null;
+
+  // PostgREST `or=` filter — match any cip_code LIKE 'XX%'
+  const filters = prefixes.map((p) => `cip_code.like.${p}%`).join(",");
+
+  const { data, error } = await supabaseClient
+    .from("field_of_study")
+    .select("cip_title, cip_code, earn_mdn_1yr, earn_mdn_2yr, grad_count, credential_level")
+    .eq("unitid", unitid)
+    .eq("credential_level", 3) // Bachelor's
+    .not("earn_mdn_1yr", "is", null)
+    .or(filters);
+
+  if (error) {
+    console.log(`getMajorSalary error for unitid=${unitid}:`, error.message);
+    return null;
+  }
+  if (!data || data.length === 0) return null;
+
+  const earnings = (data as any[])
+    .map((d) => Number(d.earn_mdn_1yr))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  if (!earnings.length) return null;
+
+  const sorted = [...earnings].sort((a, b) => a - b);
+  const min = sorted[0];
+  const max = sorted[sorted.length - 1];
+  const median = sorted[Math.floor(sorted.length / 2)];
+  const midpoint = Math.round((min + max) / 2);
+
+  const round1k = (n: number) => Math.round(n / 1000) * 1000;
+  const fmtK = (n: number) => `$${Math.round(n / 1000)}K`;
+
+  let vs_national: "above" | "near" | "below" = "near";
+  if (midpoint > NATIONAL_AVG_EARN_1YR * 1.1) vs_national = "above";
+  else if (midpoint < NATIONAL_AVG_EARN_1YR * 0.9) vs_national = "below";
+
+  // Sort programs by grad count for "based on top programs" display
+  const byGrads = [...(data as any[])].sort(
+    (a, b) => (Number(b.grad_count) || 0) - (Number(a.grad_count) || 0),
+  );
+
+  return {
+    min: round1k(min),
+    max: round1k(max),
+    median: round1k(median),
+    midpoint,
+    range: `${fmtK(min)}–${fmtK(max)}`,
+    typical: fmtK(median),
+    programs: byGrads.slice(0, 3).map((d) => d.cip_title).filter(Boolean),
+    totalGrads: byGrads.reduce((s, d) => s + (Number(d.grad_count) || 0), 0),
+    vs_national,
+    source: "1yr after graduation",
+  };
+}
+
+
 type Scholarship = {
   name: string;
   amount: string;
@@ -246,18 +359,19 @@ const TOOLS = [
           type: "array",
           items: {
             type: "object",
-            properties: {
-              school_name: { type: "string" },
-              state: { type: "string" },
-              city: { type: "string" },
-              estimated_annual_cost: { type: "number" },
-              median_earnings_10yr: { type: "number" },
-              admission_probability: { type: "number" },
-              admission_category: { type: "string" },
-              completion_rate: { type: "number" },
-              eligible_scholarships: { type: "array", items: { type: "string" } },
-              why_recommended: { type: "string" },
-            },
+              properties: {
+                school_name: { type: "string" },
+                unitid: { type: "number", description: "IPEDS UNITID — pass the `id` returned by search_candidate_schools so we can look up major-specific salary data." },
+                state: { type: "string" },
+                city: { type: "string" },
+                estimated_annual_cost: { type: "number" },
+                median_earnings_10yr: { type: "number" },
+                admission_probability: { type: "number" },
+                admission_category: { type: "string" },
+                completion_rate: { type: "number" },
+                eligible_scholarships: { type: "array", items: { type: "string" } },
+                why_recommended: { type: "string" },
+              },
             required: ["school_name"],
           },
         },
@@ -314,6 +428,7 @@ async function searchCandidateSchools(input: any, scorecardKey: string) {
   const json = await res.json();
   const results = (json.results ?? []).map((r: any) => ({
     id: r.id,
+    unitid: r.id, // alias — IPEDS UNITID, used by rank_and_recommend for major salary lookup
     name: r["school.name"],
     state: r["school.state"],
     city: r["school.city"],
@@ -478,7 +593,11 @@ function calculateCostByNationality(input: any) {
   };
 }
 
-function rankAndRecommend(input: any) {
+async function rankAndRecommend(
+  input: any,
+  supabaseClient: ReturnType<typeof createClient> | null,
+  fieldOfStudy: string | null,
+) {
   const cands: any[] = input.candidates ?? [];
   const w = input.student_profile?.weights ?? {};
   const totalW = (w.cost ?? 3) + (w.employment ?? 3) + (w.prestige ?? 3) + (w.admission ?? 3) || 12;
@@ -498,7 +617,6 @@ function rankAndRecommend(input: any) {
     const empScore = c.median_earnings_10yr
       ? Math.min(c.median_earnings_10yr / 100000, 1)
       : 0.5;
-    // Reward realistic admission chances more heavily
     const admScore = c.admission_probability
       ? (c.admission_probability >= 0.6 ? 0.9
          : c.admission_probability >= 0.25 ? 0.7
@@ -509,7 +627,6 @@ function rankAndRecommend(input: any) {
 
     const score =
       costScore * 0.3 + empScore * 0.25 + admScore * 0.25 + prestigeScore * 0.2;
-    // Reweight by user weights (averaged with equal weighting)
     const userScore =
       costScore * wCost + empScore * wEmp + admScore * wAdm + prestigeScore * wPrestige;
     const finalScore = (score + userScore) / 2;
@@ -519,7 +636,7 @@ function rankAndRecommend(input: any) {
 
   scored.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 
-  // Apply tier_targets if provided & valid (sums to 5).
+  let final: any[];
   const tt = input.tier_targets;
   if (
     tt &&
@@ -546,13 +663,44 @@ function rankAndRecommend(input: any) {
       .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
     while (picked.length < 5 && remaining.length) picked.push(remaining.shift()!);
     picked.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
-    return { top_5: picked, tier_targets_applied: tt };
+    final = picked;
+  } else {
+    final = scored.slice(0, 5);
   }
 
-  return { top_5: scored.slice(0, 5) };
+  // ----- Enrich Top 5 with major-specific salary + ROI -----
+  if (supabaseClient && fieldOfStudy && CIP_MAPPING[fieldOfStudy]) {
+    await Promise.all(
+      final.map(async (s) => {
+        const unitid = Number(s.unitid ?? s.id);
+        if (!Number.isFinite(unitid) || unitid <= 0) return;
+        const ms = await getMajorSalary(supabaseClient, unitid, fieldOfStudy);
+        if (!ms) return;
+        s.major_salary = ms;
+        // Re-compute ROI using major median: (median × 10) / (cost × 4) → 0–10
+        const cost = Number(s.estimated_annual_cost);
+        if (Number.isFinite(cost) && cost > 0 && ms.median > 0) {
+          const raw = (ms.median * 10) / (cost * 4);
+          const roi = Math.max(0, Math.min(10, raw));
+          s.roi_score = Math.round(roi * 10) / 10;
+          s.roi_basis = "major";
+        }
+      }),
+    );
+  }
+
+  return tt && (tt.safety + tt.target + tt.reach === 5)
+    ? { top_5: final, tier_targets_applied: tt }
+    : { top_5: final };
 }
 
-async function runTool(name: string, input: any, scorecardKey: string) {
+async function runTool(
+  name: string,
+  input: any,
+  scorecardKey: string,
+  supabaseClient: ReturnType<typeof createClient> | null,
+  fieldOfStudy: string | null,
+) {
   switch (name) {
     case "search_candidate_schools":
       return await searchCandidateSchools(input, scorecardKey);
@@ -565,11 +713,12 @@ async function runTool(name: string, input: any, scorecardKey: string) {
     case "calculate_cost_by_nationality":
       return calculateCostByNationality(input);
     case "rank_and_recommend":
-      return rankAndRecommend(input);
+      return await rankAndRecommend(input, supabaseClient, fieldOfStudy);
     default:
       return { error: `Unknown tool ${name}` };
   }
 }
+
 
 // ---------- Anthropic call ----------
 async function callAnthropic(messages: any[], anthropicKey: string) {
@@ -622,11 +771,19 @@ serve(async (req) => {
     );
   }
 
+  // Supabase service-role client for the field_of_study table lookups.
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const supabaseClient = supabaseUrl && serviceKey
+    ? createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } })
+    : null;
+
   try {
     const body = await req.json();
     const userMessage = String(body.message ?? "").slice(0, 4000);
     const chatHistory = Array.isArray(body.chat_history) ? body.chat_history : [];
     const profile = body.student_profile ?? {};
+    const fieldOfStudy: string | null = profile?.field ?? profile?.fieldOfStudy ?? null;
 
     if (!userMessage) {
       return new Response(JSON.stringify({ error: "message is required" }), {
@@ -683,7 +840,7 @@ serve(async (req) => {
 
               let result;
               try {
-                result = await runTool(tu.name, tu.input ?? {}, scorecardKey);
+                result = await runTool(tu.name, tu.input ?? {}, scorecardKey, supabaseClient, fieldOfStudy);
               } catch (e) {
                 result = { error: e instanceof Error ? e.message : String(e) };
               }

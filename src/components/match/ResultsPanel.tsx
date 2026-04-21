@@ -15,14 +15,16 @@ import {
   fastwebSchoolSearch,
   filterSchoolScholarships,
   formatLocation,
+  roiBasisLabel,
   tierBorderColor,
 } from "@/lib/schoolHelpers";
-import type { TopFiveSchool } from "@/hooks/useAgentChat";
+import type { MajorSalary, TopFiveSchool } from "@/hooks/useAgentChat";
 import type { TierStrategy } from "@/lib/strategy";
 
 type Props = {
   topFive: TopFiveSchool[] | null;
   strategy?: TierStrategy;
+  field?: string;
   onApplyStrategy?: () => void;
   onClose: () => void;
   onNewSearch?: () => void;
@@ -75,6 +77,44 @@ const InfoLink = ({ to, label }: { to: string; label: string }) => (
     <Info className="w-3 h-3" />
   </Link>
 );
+
+/* Major-specific salary block — RANGE ONLY, never a single number */
+const MajorSalaryBlock = ({
+  field,
+  ms,
+}: {
+  field?: string;
+  ms?: MajorSalary | null;
+}) => {
+  if (!ms) return null;
+  const benchMap = {
+    above: { text: "🟢 Above national avg", color: "hsl(168 60% 30%)" },
+    near: { text: "🟡 Near national avg", color: "hsl(36 90% 36%)" },
+    below: { text: "🟠 Below national avg", color: "hsl(20 90% 38%)" },
+  } as const;
+  const bench = benchMap[ms.vs_national];
+  const fieldLabel = field ?? "Major";
+  return (
+    <div
+      className="mb-3 rounded-2xl p-3"
+      style={{
+        background: "hsl(var(--mint-bg) / 0.10)",
+        border: "2px solid hsl(var(--mint-bg) / 0.45)",
+      }}
+    >
+      <div className="text-[11px] font-extrabold text-navy uppercase tracking-wide flex items-center justify-between gap-2">
+        <span>📚 {fieldLabel} grads (1yr)</span>
+        <span className="text-[10px] font-bold normal-case" style={{ color: bench.color }}>
+          {bench.text}
+        </span>
+      </div>
+      <div className="mt-1 text-lg font-extrabold text-navy">{ms.range}</div>
+      <div className="mt-0.5 text-[10px] text-muted-foreground italic">
+        Based on {ms.totalGrads.toLocaleString()} graduates · 1yr after grad
+      </div>
+    </div>
+  );
+};
 
 const useCountUp = (target: number, duration = 1100, delay = 0) => {
   const [value, setValue] = useState(0);
@@ -137,11 +177,13 @@ const Tile = ({
 const SchoolCard = ({
   school,
   index,
+  field,
   onCompare,
   onReachTip,
 }: {
   school: TopFiveSchool;
   index: number;
+  field?: string;
   onCompare: () => void;
   onReachTip?: (school: TopFiveSchool, savings: number) => void;
 }) => {
@@ -327,6 +369,9 @@ const SchoolCard = ({
               <div className="mt-1 text-[10px] font-extrabold text-navy inline-flex items-center gap-1">
                 ROI {roi.toFixed(1)}/10 <InfoLink to="/about-data#roi" label="ROI Score" />
               </div>
+              <div className="text-[9px] text-muted-foreground italic leading-tight">
+                ({roiBasisLabel(school)})
+              </div>
               <div className="mt-0.5 h-1.5 w-full rounded-full bg-white/60 overflow-hidden">
                 <div
                   className="h-full rounded-full"
@@ -344,6 +389,8 @@ const SchoolCard = ({
           </button>
         </div>
       </div>
+
+      <MajorSalaryBlock field={field} ms={school.major_salary} />
 
       {/* Scholarship section: school-specific pills + always external link */}
       <div className="space-y-2">
@@ -525,7 +572,7 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
   );
 };
 
-const ResultsPanel = ({ topFive, strategy, onApplyStrategy, onClose, onNewSearch, onAskFollowUp, onReachTip }: Props) => {
+const ResultsPanel = ({ topFive, strategy, field, onApplyStrategy, onClose, onNewSearch, onAskFollowUp, onReachTip }: Props) => {
   const [compareOpen, setCompareOpen] = useState(false);
 
   // Actual tier counts in the current results
@@ -571,6 +618,7 @@ const ResultsPanel = ({ topFive, strategy, onApplyStrategy, onClose, onNewSearch
               key={s.school_name + i}
               school={s}
               index={i}
+              field={field}
               onCompare={() => setCompareOpen(true)}
               onReachTip={onReachTip}
             />
