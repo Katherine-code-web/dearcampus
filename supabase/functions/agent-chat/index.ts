@@ -770,11 +770,19 @@ serve(async (req) => {
     );
   }
 
+  // Supabase service-role client for the field_of_study table lookups.
+  const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const supabaseClient = supabaseUrl && serviceKey
+    ? createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } })
+    : null;
+
   try {
     const body = await req.json();
     const userMessage = String(body.message ?? "").slice(0, 4000);
     const chatHistory = Array.isArray(body.chat_history) ? body.chat_history : [];
     const profile = body.student_profile ?? {};
+    const fieldOfStudy: string | null = profile?.field ?? profile?.fieldOfStudy ?? null;
 
     if (!userMessage) {
       return new Response(JSON.stringify({ error: "message is required" }), {
@@ -831,7 +839,7 @@ serve(async (req) => {
 
               let result;
               try {
-                result = await runTool(tu.name, tu.input ?? {}, scorecardKey);
+                result = await runTool(tu.name, tu.input ?? {}, scorecardKey, supabaseClient, fieldOfStudy);
               } catch (e) {
                 result = { error: e instanceof Error ? e.message : String(e) };
               }
