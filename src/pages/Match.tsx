@@ -180,6 +180,7 @@ const MatchInner = () => {
               <ResultsPanel
                 topFive={topFive}
                 strategy={profile.tierStrategy}
+                field={profile.field}
                 onApplyStrategy={handleApplyStrategy}
                 onClose={() => setResultsSheetOpen(false)}
                 onNewSearch={handleNewSearch}
@@ -223,6 +224,7 @@ const MatchInner = () => {
             <ResultsPanel
               topFive={topFive}
               strategy={profile.tierStrategy}
+              field={profile.field}
               onApplyStrategy={handleApplyStrategy}
               onClose={() => setShowResults(false)}
               onNewSearch={handleNewSearch}

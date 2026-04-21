@@ -572,7 +572,7 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
   );
 };
 
-const ResultsPanel = ({ topFive, strategy, onApplyStrategy, onClose, onNewSearch, onAskFollowUp, onReachTip }: Props) => {
+const ResultsPanel = ({ topFive, strategy, field, onApplyStrategy, onClose, onNewSearch, onAskFollowUp, onReachTip }: Props) => {
   const [compareOpen, setCompareOpen] = useState(false);
 
   // Actual tier counts in the current results
