@@ -113,7 +113,7 @@ const ChatPanel = ({
   );
 };
 
-const MessageBubble = ({ message }: { message: ChatMessage }) => {
+const MessageBubble = ({ message, onQuickReply }: { message: ChatMessage; onQuickReply?: (prompt: string) => void }) => {
   const isUser = message.role === "user";
   const showThinking = message.thinking && !message.content && (message.tools?.length ?? 0) === 0;
 
