@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Send, Wrench, Check, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ChatMessage, ToolEvent } from "@/hooks/useAgentChat";
+import ScholarshipCards from "@/components/match/ScholarshipCards";
 
 type Props = {
   messages: ChatMessage[];
@@ -143,6 +144,14 @@ const MessageBubble = ({ message }: { message: ChatMessage }) => {
           <div className="bg-card text-foreground border border-border rounded-2xl rounded-bl-sm px-4 py-3 text-sm leading-relaxed shadow-sm whitespace-pre-wrap">
             {message.content}
           </div>
+        )}
+
+        {/* Scholarship resource cards */}
+        {message.scholarships && message.scholarships.links.length > 0 && (
+          <ScholarshipCards
+            foxLine={message.scholarships.foxLine}
+            links={message.scholarships.links}
+          />
         )}
 
         {/* Late thinking pulse (after some tools/content already streamed) */}
