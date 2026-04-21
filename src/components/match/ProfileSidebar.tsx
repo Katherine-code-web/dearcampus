@@ -9,6 +9,7 @@ import {
 import { Slider } from "@/components/ui/slider";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import {
   Popover,
   PopoverContent,
@@ -22,6 +23,12 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { Check, ChevronsUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -33,7 +40,9 @@ import {
   type Nationality,
 } from "@/context/ProfileContext";
 import StrategyMixer from "@/components/match/StrategyMixer";
+import ProfileStrengthPanel from "@/components/match/ProfileStrengthPanel";
 import { totalOf, TOTAL_SLOTS } from "@/lib/strategy";
+import { computeStrength, gateState } from "@/lib/profileStrength";
 
 type Props = {
   onSendProfile: (message: string) => void;
