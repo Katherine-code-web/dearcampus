@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { X, BarChart3, RotateCw, MessageCircle, Download, ExternalLink, Search } from "lucide-react";
+import { X, BarChart3, RotateCw, MessageCircle, Download, ExternalLink, Search, Info } from "lucide-react";
 import { toast } from "sonner";
 import { celebrate } from "@/lib/celebrate";
 import { tierFromRatio } from "@/lib/tiers";
