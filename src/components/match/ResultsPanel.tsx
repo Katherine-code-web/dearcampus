@@ -63,7 +63,19 @@ const CategoryStamp = ({ cat }: { cat?: string }) => {
   );
 };
 
-/* count-up */
+/* Tiny info-icon link → /about-data#section */
+const InfoLink = ({ to, label }: { to: string; label: string }) => (
+  <Link
+    to={to}
+    aria-label={label}
+    title={`Learn how ${label} is calculated`}
+    className="inline-flex items-center justify-center w-3 h-3 rounded-full text-muted-foreground hover:text-mint-bg hover:underline transition-colors"
+    onClick={(e) => e.stopPropagation()}
+  >
+    <Info className="w-3 h-3" />
+  </Link>
+);
+
 const useCountUp = (target: number, duration = 1100, delay = 0) => {
   const [value, setValue] = useState(0);
   useEffect(() => {
