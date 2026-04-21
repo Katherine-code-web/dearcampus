@@ -22,6 +22,7 @@ const ChatPanel = ({
   maxRequests,
   error,
   onSend,
+  onQuickReply,
 }: Props) => {
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
