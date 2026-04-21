@@ -8,7 +8,7 @@ import ResultsPanel from "@/components/match/ResultsPanel";
 import { ProfileProvider, useProfile } from "@/context/ProfileContext";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Menu, Trophy } from "lucide-react";
+import { Menu, Trophy, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useAgentChat, type TopFiveSchool } from "@/hooks/useAgentChat";
 import { rebucketByStrategy } from "@/lib/strategy";
 import { TIPS, pickTipFor } from "@/lib/foxTips";
@@ -134,6 +134,7 @@ const MatchInner = () => {
   const [showResults, setShowResults] = useState(false);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [resultsSheetOpen, setResultsSheetOpen] = useState(false);
+  const [profileCollapsed, setProfileCollapsed] = useState(false);
 
   // Auto-open results panel when Top 5 arrives
   useEffect(() => {
@@ -196,16 +197,55 @@ const MatchInner = () => {
       <div
         className="flex-1 hidden md:grid overflow-hidden pt-16"
         style={{
-          gridTemplateColumns: showResults ? "300px 1fr 380px" : "300px 1fr",
+          gridTemplateColumns: profileCollapsed
+            ? showResults
+              ? "48px 1fr 380px"
+              : "48px 1fr"
+            : showResults
+              ? "300px 1fr 380px"
+              : "300px 1fr",
         }}
       >
-        <aside className="border-r border-border overflow-hidden shadow-card">
-          <ProfileSidebar
-            onSendProfile={handleSend}
-            onApplyStrategy={handleApplyStrategy}
-            showApplyStrategy={!!(topFive && topFive.length > 0)}
-          />
-        </aside>
+        {profileCollapsed ? (
+          <aside className="border-r border-border bg-card flex flex-col items-center py-4 gap-3 shadow-card">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setProfileCollapsed(false)}
+              title="Expand profile"
+              aria-label="Expand profile"
+            >
+              <PanelLeftOpen className="h-5 w-5" />
+            </Button>
+            <span
+              className="text-xs font-semibold text-muted-foreground tracking-wider"
+              style={{ writingMode: "vertical-rl" }}
+            >
+              📋 Profile
+            </span>
+          </aside>
+        ) : (
+          <aside className="border-r border-border overflow-hidden shadow-card relative">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setProfileCollapsed(true)}
+              className="absolute top-3 right-2 z-10 h-7 w-7"
+              title="Collapse profile"
+              aria-label="Collapse profile"
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </Button>
+            <ProfileSidebar
+              onSendProfile={(msg) => {
+                handleSend(msg);
+                setProfileCollapsed(true);
+              }}
+              onApplyStrategy={handleApplyStrategy}
+              showApplyStrategy={!!(topFive && topFive.length > 0)}
+            />
+          </aside>
+        )}
         <section className="overflow-hidden">
           <ChatPanel
             messages={messages}
