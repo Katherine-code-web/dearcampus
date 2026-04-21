@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Profile } from "@/context/ProfileContext";
 import {
   containsScholarshipTrigger,
@@ -6,7 +6,16 @@ import {
   pickFoxLine,
   type ScholarshipLink,
 } from "@/lib/scholarships";
-import { saveSchools } from "@/services/storage";
+import {
+  loadChat,
+  loadQuota,
+  loadTipsFired,
+  saveChat,
+  saveQuota,
+  saveSchools,
+  saveTipsFired,
+  clearSearchSession,
+} from "@/services/storage";
 
 export type ToolEvent = {
   id: string;
@@ -25,10 +34,17 @@ export type QuickReply = {
   prompt: string;
 };
 
+/**
+ * kind:
+ *   - "tip" → free, frontend-only, teal bubble, no quota cost
+ *   - "ai"  → real Anthropic call, lavender bubble, costs 1 quota
+ *  (Undefined = legacy / user message)
+ */
 export type ChatMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
+  kind?: "tip" | "ai";
   tools?: ToolEvent[];
   thinking?: boolean;
   scholarships?: ScholarshipPayload;
@@ -91,13 +107,38 @@ const summarizeToolResult = (name: string, result: any): string => {
 };
 
 export const useAgentChat = () => {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // Hydrate from storage synchronously so first render already has prior chat.
+  const [messages, setMessages] = useState<ChatMessage[]>(() => {
+    const stored = loadChat();
+    return Array.isArray(stored?.messages) ? (stored!.messages as ChatMessage[]) : [];
+  });
   const [isStreaming, setIsStreaming] = useState(false);
-  const [requestCount, setRequestCount] = useState(0);
+  const [requestCount, setRequestCount] = useState<number>(() => {
+    const stored = loadQuota();
+    return stored?.used ?? 0;
+  });
   const [topFive, setTopFive] = useState<TopFiveSchool[] | null>(null);
   const originalTopFiveRef = useRef<TopFiveSchool[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+
+  // Tips-fired set, persisted across reloads.
+  const tipsFiredRef = useRef<Set<string>>(
+    new Set(loadTipsFired()?.ids ?? []),
+  );
+
+  /** Was the chat restored from a prior session? */
+  const restoredFromStorageRef = useRef(messages.length > 0);
+  const restoredFromStorage = restoredFromStorageRef.current;
+
+  // Persist on change.
+  useEffect(() => {
+    saveChat(messages);
+  }, [messages]);
+
+  useEffect(() => {
+    saveQuota(requestCount);
+  }, [requestCount]);
 
   const sendMessage = useCallback(
     async (userText: string, profile: Profile) => {
@@ -130,13 +171,16 @@ export const useAgentChat = () => {
         id: assistantId,
         role: "assistant",
         content: "",
+        kind: "ai",
         tools: [],
         thinking: true,
         scholarships,
       };
 
-      // chat_history sent to backend (excluding the new user msg)
-      const historyForApi = messages.map((m) => ({ role: m.role, content: m.content }));
+      // chat_history sent to backend (only real conversation, exclude free tips)
+      const historyForApi = messages
+        .filter((m) => m.role === "user" || m.kind === "ai")
+        .map((m) => ({ role: m.role, content: m.content }));
 
       setMessages((prev) => [...prev, userMsg, assistantMsg]);
       setIsStreaming(true);
@@ -164,6 +208,7 @@ export const useAgentChat = () => {
             message: userText,
             chat_history: historyForApi,
             student_profile: profile,
+            quota_remaining: MAX_REQUESTS - (requestCount + 1),
           }),
         });
 
@@ -200,7 +245,6 @@ export const useAgentChat = () => {
             }
 
             if (evt.type === "thinking") {
-              // Keep "thinking" pulse visible until first final/tool — but capture text too
               if (typeof evt.content === "string" && evt.content.length > 1) {
                 assistantText += (assistantText ? "\n\n" : "") + evt.content;
                 updateAssistant((m) => ({ ...m, content: assistantText }));
@@ -271,19 +315,55 @@ export const useAgentChat = () => {
     [isStreaming, messages, requestCount],
   );
 
-  const pushAssistantTip = useCallback((content: string, quickReplies?: QuickReply[]) => {
-    setMessages((prev) => {
-      if (prev.length && prev[prev.length - 1].content === content) return prev;
-      return [
+  /** Push a free Fox tip into the chat. Idempotent on `id` (per session). */
+  const pushTip = useCallback(
+    (id: string, content: string, quickReplies?: QuickReply[]) => {
+      if (tipsFiredRef.current.has(id)) return;
+      tipsFiredRef.current.add(id);
+      saveTipsFired(Array.from(tipsFiredRef.current));
+      setMessages((prev) => [
         ...prev,
         {
           id: crypto.randomUUID(),
           role: "assistant",
           content,
+          kind: "tip",
           quickReplies,
         },
-      ];
-    });
+      ]);
+    },
+    [],
+  );
+
+  /** Legacy helper used by Reach-school auto-tip (no dedupe). */
+  const pushAssistantTip = useCallback(
+    (content: string, quickReplies?: QuickReply[]) => {
+      setMessages((prev) => {
+        if (prev.length && prev[prev.length - 1].content === content) return prev;
+        return [
+          ...prev,
+          {
+            id: crypto.randomUUID(),
+            role: "assistant",
+            content,
+            kind: "tip",
+            quickReplies,
+          },
+        ];
+      });
+    },
+    [],
+  );
+
+  /** Wipe chat + quota + saved schools + tips-fired. Profile/strategy survive. */
+  const resetSearch = useCallback(() => {
+    clearSearchSession();
+    tipsFiredRef.current = new Set();
+    setMessages([]);
+    setRequestCount(0);
+    setTopFive(null);
+    originalTopFiveRef.current = null;
+    setError(null);
   }, []);
 
   return {
@@ -297,5 +377,8 @@ export const useAgentChat = () => {
     error,
     sendMessage,
     pushAssistantTip,
+    pushTip,
+    resetSearch,
+    restoredFromStorage,
   };
 };
