@@ -1,11 +1,19 @@
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { X, BarChart3, RotateCw, MessageCircle, Download } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { X, BarChart3, RotateCw, MessageCircle, Download, ExternalLink, Search } from "lucide-react";
 import { toast } from "sonner";
 import { celebrate } from "@/lib/celebrate";
 import { tierFromRatio } from "@/lib/tiers";
-import ChibiTier from "@/components/ChibiTier";
+import {
+  admitBadge,
+  computeRoiScore,
+  fastwebSchoolSearch,
+  filterSchoolScholarships,
+  formatLocation,
+  tierBorderColor,
+} from "@/lib/schoolHelpers";
 import type { TopFiveSchool } from "@/hooks/useAgentChat";
 
 type Props = {
@@ -13,6 +21,7 @@ type Props = {
   onClose: () => void;
   onNewSearch?: () => void;
   onAskFollowUp?: () => void;
+  onReachTip?: (school: TopFiveSchool, savings: number) => void;
 };
 
 const fmtMoney = (n?: number) =>
@@ -100,7 +109,17 @@ const Tile = ({
   </div>
 );
 
-const SchoolCard = ({ school, index }: { school: TopFiveSchool; index: number }) => {
+const SchoolCard = ({
+  school,
+  index,
+  onCompare,
+  onReachTip,
+}: {
+  school: TopFiveSchool;
+  index: number;
+  onCompare: () => void;
+  onReachTip?: (school: TopFiveSchool, savings: number) => void;
+}) => {
   const [mounted, setMounted] = useState(false);
   const [barWidth, setBarWidth] = useState(0);
   useEffect(() => {
@@ -111,15 +130,35 @@ const SchoolCard = ({ school, index }: { school: TopFiveSchool; index: number })
 
   const score = school.score ?? 0;
   const animatedScore = useCountUp(score, 1100, index * 180 + 200);
-  const scoreColor = score >= 7 ? "hsl(var(--mint-bg))" : score >= 5 ? "hsl(var(--gold))" : "hsl(var(--coral))";
   const ratio = ratioOf(school);
   const tier = tierFromRatio(ratio);
-  const ap = school.admission_probability ?? 0;
-  const apColor = ap >= 0.6 ? "hsl(var(--mint-bg))" : ap >= 0.25 ? "hsl(var(--gold))" : "hsl(var(--coral))";
-  const netAfterAid =
-    school.estimated_annual_cost && school.eligible_scholarships?.length
-      ? school.estimated_annual_cost - 5000 * Math.min(school.eligible_scholarships.length, 3)
-      : school.estimated_annual_cost;
+  const ap = school.admission_probability;
+  const aBadge = admitBadge(ap);
+  const cost = school.estimated_annual_cost;
+  // School-specific scholarships only
+  const schoolScholarships = filterSchoolScholarships(school.school_name, school.eligible_scholarships);
+  const aidEstimate = schoolScholarships.length
+    ? 5000 * Math.min(schoolScholarships.length, 3)
+    : 0;
+  const netAfterAid = cost && aidEstimate ? cost - aidEstimate : cost;
+  const savings = cost && netAfterAid ? cost - netAfterAid : 0;
+  const roi = computeRoiScore(school);
+  const borderLeft = tierBorderColor(school.admission_category);
+  const location = formatLocation(school.city, school.state);
+
+  // Proactive Reach tip — fire once per school after card mounts.
+  const [tipFired, setTipFired] = useState(false);
+  useEffect(() => {
+    if (tipFired) return;
+    if (!mounted) return;
+    if (school.admission_category !== "Reach") return;
+    if (!onReachTip) return;
+    const t = setTimeout(() => {
+      onReachTip(school, savings);
+      setTipFired(true);
+    }, 800);
+    return () => clearTimeout(t);
+  }, [mounted, tipFired, school, savings, onReachTip]);
 
   return (
     <div
@@ -127,6 +166,7 @@ const SchoolCard = ({ school, index }: { school: TopFiveSchool; index: number })
         opacity: mounted ? 1 : 0,
         transform: mounted ? "translateY(0)" : "translateY(30px)",
         transition: "opacity 500ms cubic-bezier(0.34, 1.56, 0.64, 1), transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1)",
+        borderLeft: `4px solid ${borderLeft}`,
       }}
       className="rounded-3xl border-2 border-navy/10 p-4 shadow-bubbly bg-white hover:-translate-y-1 hover:shadow-glow transition-all"
     >
@@ -134,10 +174,8 @@ const SchoolCard = ({ school, index }: { school: TopFiveSchool; index: number })
         <div className="min-w-0 flex-1">
           <div className="text-xs font-extrabold text-coral">#{index + 1} pick</div>
           <h3 className="font-display text-base text-navy leading-tight truncate">{school.school_name}</h3>
-          {(school.city || school.state) && (
-            <p className="text-xs text-muted-foreground font-semibold">
-              📍 {[school.city, school.state].filter(Boolean).join(", ")}
-            </p>
+          {location && (
+            <p className="text-xs text-muted-foreground font-semibold">📍 {location}</p>
           )}
         </div>
         <CategoryStamp cat={school.admission_category} />
@@ -146,7 +184,7 @@ const SchoolCard = ({ school, index }: { school: TopFiveSchool; index: number })
       <div className="mt-3 mb-3">
         <div className="flex justify-between mb-1">
           <span className="text-xs font-extrabold text-navy">💘 Vibe Check Score</span>
-          <span className="text-sm font-extrabold" style={{ color: scoreColor }}>
+          <span className="text-sm font-extrabold" style={{ color: "hsl(var(--navy))" }}>
             {animatedScore.toFixed(1)}/10
           </span>
         </div>
@@ -155,7 +193,8 @@ const SchoolCard = ({ school, index }: { school: TopFiveSchool; index: number })
             className="h-full rounded-full"
             style={{
               width: `${barWidth}%`,
-              background: `linear-gradient(90deg, hsl(var(--coral)), ${scoreColor})`,
+              background:
+                "linear-gradient(90deg, hsl(var(--coral)) 0%, hsl(var(--gold)) 50%, hsl(var(--mint-bg)) 100%)",
               transition: "width 0.9s cubic-bezier(0.34, 1.56, 0.64, 1)",
             }}
           />
@@ -163,31 +202,123 @@ const SchoolCard = ({ school, index }: { school: TopFiveSchool; index: number })
       </div>
 
       <div className="grid grid-cols-3 gap-2 mb-3">
-        <Tile label="Cost" emoji="💰" value={fmtMoney(school.estimated_annual_cost)} accent="hsl(var(--coral))" />
-        <Tile label="After Aid" emoji="🎁" value={fmtMoney(netAfterAid)} accent="hsl(var(--gold))" />
+        <Tile label="Cost" emoji="💰" value={fmtMoney(cost)} accent="hsl(var(--coral))" />
         <Tile
-          label="Admit"
-          emoji="🚪"
-          value={fmtPct(school.admission_probability)}
-          accent={apColor}
+          label="After Aid"
+          emoji="🎁"
+          value={fmtMoney(netAfterAid)}
+          accent="hsl(var(--gold))"
           extra={
-            <div className="mt-1 mx-auto h-1.5 rounded-full bg-muted overflow-hidden" style={{ width: 60 }}>
-              <div className="h-full" style={{ width: `${Math.min(ap * 100, 100)}%`, background: apColor, transition: "width 0.8s ease-out" }} />
-            </div>
+            savings > 0 ? (
+              <div
+                className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-extrabold px-2 py-0.5 rounded-full"
+                style={{
+                  background: "hsl(var(--mint-bg) / 0.2)",
+                  color: "hsl(168 70% 28%)",
+                  border: "1.5px solid hsl(var(--mint-bg))",
+                }}
+              >
+                ✅ Save ${Math.round(savings).toLocaleString()}
+              </div>
+            ) : null
           }
         />
+        <div
+          className="rounded-2xl p-3 text-center transition-transform hover:-translate-y-1 flex flex-col items-center justify-center"
+          style={{
+            background: "white",
+            border: `2px solid ${(aBadge?.ring ?? "hsl(var(--muted))")}33`,
+            boxShadow: `0 4px 12px -4px ${(aBadge?.ring ?? "hsl(var(--muted))")}33`,
+          }}
+        >
+          <div className="text-[10px] font-extrabold uppercase tracking-wide text-muted-foreground flex items-center justify-center gap-1">
+            <span>🚪</span><span>Admit</span>
+          </div>
+          <div className="mt-1 text-base font-extrabold text-navy">{fmtPct(ap)}</div>
+          {aBadge && (
+            <TooltipProvider delayDuration={150}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span
+                    className="mt-1 inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full cursor-help"
+                    style={{ background: aBadge.bg, color: aBadge.color, border: `1.5px solid ${aBadge.ring}` }}
+                  >
+                    <span>{aBadge.emoji}</span>{aBadge.label}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent side="top" className="text-xs">{aBadge.tooltip}</TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          )}
+        </div>
+
         <Tile label="10yr 🚀" emoji="🚀" value={fmtMoney(school.median_earnings_10yr)} accent="hsl(var(--mint-bg))" />
         <Tile label="Grad" emoji="🎓" value={fmtPct(school.completion_rate)} accent="hsl(var(--sky))" />
-        <div className="flex items-center justify-center">
-          <ChibiTier tier={tier} size="sm" ratio={ratio} />
+
+        {/* Mini ROI / tier summary panel — replaces empty chibi slot */}
+        <div
+          className="rounded-2xl p-2.5 flex flex-col items-center text-center"
+          style={{ background: tier.bg, border: `2px solid ${tier.ring}` }}
+        >
+          <div className="flex items-center gap-1">
+            {tier.img && (
+              <img src={tier.img} alt={tier.name} width={28} height={28} className="w-7 h-7" draggable={false} />
+            )}
+            <span className="text-[11px] font-extrabold leading-tight" style={{ color: tier.color }}>
+              {tier.name}
+            </span>
+          </div>
+          {roi !== null && (
+            <>
+              <div className="mt-1 text-[10px] font-extrabold text-navy">ROI {roi.toFixed(1)}/10</div>
+              <div className="mt-0.5 h-1.5 w-full rounded-full bg-white/60 overflow-hidden">
+                <div
+                  className="h-full rounded-full"
+                  style={{ width: `${roi * 10}%`, background: tier.color }}
+                />
+              </div>
+            </>
+          )}
+          <button
+            onClick={onCompare}
+            className="mt-1.5 text-[10px] font-extrabold px-2 py-0.5 rounded-full text-white"
+            style={{ background: tier.color }}
+          >
+            Compare
+          </button>
         </div>
       </div>
 
-      {school.eligible_scholarships && school.eligible_scholarships.length > 0 && (
-        <div className="text-xs text-navy bg-[hsl(var(--gold)/0.18)] border-2 border-[hsl(var(--gold)/0.5)] rounded-xl px-3 py-2 font-semibold">
-          💰 Scholarships: {school.eligible_scholarships.slice(0, 2).join(", ")}
-        </div>
-      )}
+      {/* Scholarship section: school-specific pills + always external link */}
+      <div className="space-y-2">
+        {schoolScholarships.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {schoolScholarships.slice(0, 3).map((name) => (
+              <a
+                key={name}
+                href={`https://www.google.com/search?q=${encodeURIComponent(school.school_name + " " + name + " financial aid")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-full text-white hover:scale-105 transition-transform"
+                style={{ background: "hsl(var(--mint-bg))" }}
+                title={name}
+              >
+                💰 <span className="truncate max-w-[160px]">{name}</span>
+              </a>
+            ))}
+          </div>
+        )}
+        <a
+          href={fastwebSchoolSearch(school.school_name)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 text-[11px] font-extrabold px-3 py-1.5 rounded-full border-2 border-navy/15 bg-white text-navy hover:border-[hsl(var(--mint-bg))] hover:text-[hsl(var(--mint-bg))] transition-colors"
+        >
+          <Search className="h-3 w-3" /> Search More Aid for This School
+          <ExternalLink className="h-3 w-3" />
+        </a>
+      </div>
+
       {school.why_recommended && (
         <p className="mt-3 text-xs text-foreground/80 leading-relaxed border-t-2 border-dashed border-navy/10 pt-3">
           <span className="font-extrabold text-coral">🦊 Why this one: </span>
@@ -259,12 +390,14 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
       case "earn": return <span style={{ fontWeight: i === bestEarn ? 800 : 600 }}>{fmtMoney(s.median_earnings_10yr)}</span>;
       case "grad": return <span style={{ fontWeight: i === bestGrad ? 800 : 600 }}>{fmtPct(s.completion_rate)}</span>;
       case "adm": return <span style={{ fontWeight: i === bestAdm ? 800 : 600 }}>{fmtPct(s.admission_probability)}</span>;
-      case "scholar":
+      case "scholar": {
+        const own = filterSchoolScholarships(s.school_name, s.eligible_scholarships);
         return (
           <span className="text-xs text-muted-foreground">
-            {s.eligible_scholarships?.length ? s.eligible_scholarships.slice(0, 2).join(", ") : "—"}
+            {own.length ? own.slice(0, 2).join(", ") : "—"}
           </span>
         );
+      }
       default: return null;
     }
   };
@@ -336,7 +469,7 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
   );
 };
 
-const ResultsPanel = ({ topFive, onClose, onNewSearch, onAskFollowUp }: Props) => {
+const ResultsPanel = ({ topFive, onClose, onNewSearch, onAskFollowUp, onReachTip }: Props) => {
   const [compareOpen, setCompareOpen] = useState(false);
 
   return (
@@ -351,7 +484,15 @@ const ResultsPanel = ({ topFive, onClose, onNewSearch, onAskFollowUp }: Props) =
         {!topFive || topFive.length === 0 ? (
           <p className="text-sm text-muted-foreground">Results will appear here once the agent finishes ranking.</p>
         ) : (
-          topFive.map((s, i) => <SchoolCard key={s.school_name + i} school={s} index={i} />)
+          topFive.map((s, i) => (
+            <SchoolCard
+              key={s.school_name + i}
+              school={s}
+              index={i}
+              onCompare={() => setCompareOpen(true)}
+              onReachTip={onReachTip}
+            />
+          ))
         )}
       </div>
 

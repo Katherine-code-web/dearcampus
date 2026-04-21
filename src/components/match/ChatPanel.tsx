@@ -12,6 +12,7 @@ type Props = {
   maxRequests: number;
   error: string | null;
   onSend: (text: string) => void;
+  onQuickReply?: (prompt: string) => void;
 };
 
 const ChatPanel = ({
@@ -21,6 +22,7 @@ const ChatPanel = ({
   maxRequests,
   error,
   onSend,
+  onQuickReply,
 }: Props) => {
   const [input, setInput] = useState("");
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -61,7 +63,7 @@ const ChatPanel = ({
           )}
 
           {messages.map((m) => (
-            <MessageBubble key={m.id} message={m} />
+            <MessageBubble key={m.id} message={m} onQuickReply={onQuickReply} />
           ))}
         </div>
       </div>
@@ -111,7 +113,7 @@ const ChatPanel = ({
   );
 };
 
-const MessageBubble = ({ message }: { message: ChatMessage }) => {
+const MessageBubble = ({ message, onQuickReply }: { message: ChatMessage; onQuickReply?: (prompt: string) => void }) => {
   const isUser = message.role === "user";
   const showThinking = message.thinking && !message.content && (message.tools?.length ?? 0) === 0;
 
@@ -152,6 +154,22 @@ const MessageBubble = ({ message }: { message: ChatMessage }) => {
             foxLine={message.scholarships.foxLine}
             links={message.scholarships.links}
           />
+        )}
+
+        {/* Quick replies */}
+        {message.quickReplies && message.quickReplies.length > 0 && (
+          <div className="flex flex-wrap gap-2">
+            {message.quickReplies.map((qr, i) => (
+              <button
+                key={i}
+                onClick={() => onQuickReply?.(qr.prompt)}
+                className="inline-flex items-center gap-1 text-xs font-extrabold px-3 py-1.5 rounded-full text-white shadow-sm hover:scale-105 transition-transform"
+                style={{ background: "hsl(var(--coral))" }}
+              >
+                {qr.label}
+              </button>
+            ))}
+          </div>
         )}
 
         {/* Late thinking pulse (after some tools/content already streamed) */}
