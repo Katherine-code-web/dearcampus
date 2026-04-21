@@ -13,7 +13,7 @@ import { useAgentChat } from "@/hooks/useAgentChat";
 import { rebucketByStrategy } from "@/lib/strategy";
 
 const MatchInner = () => {
-  const { profile, setProfile } = useProfile();
+  const { profile } = useProfile();
   const {
     messages,
     isStreaming,
