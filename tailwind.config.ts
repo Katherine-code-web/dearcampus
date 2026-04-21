@@ -14,8 +14,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        display: ['"Fredoka"', '"Nunito"', 'system-ui', 'sans-serif'],
-        sans: ['"Inter"', '"DM Sans"', 'system-ui', 'sans-serif'],
+        display: ['"Nunito"', 'system-ui', 'sans-serif'],
+        sans: ['"Nunito"', '"Inter"', 'system-ui', 'sans-serif'],
       },
       colors: {
         navy: {
