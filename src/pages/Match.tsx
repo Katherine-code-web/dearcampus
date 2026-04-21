@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import Navbar from "@/components/Navbar";
 import Mascot from "@/components/Mascot";
@@ -13,7 +13,7 @@ import { useAgentChat } from "@/hooks/useAgentChat";
 import { rebucketByStrategy } from "@/lib/strategy";
 
 const MatchInner = () => {
-  const { profile } = useProfile();
+  const { profile, restoredFromStorage } = useProfile();
   const {
     messages,
     isStreaming,
@@ -26,6 +26,15 @@ const MatchInner = () => {
     sendMessage,
     pushAssistantTip,
   } = useAgentChat();
+
+  // One-time welcome-back toast when we restored a saved profile.
+  const welcomedRef = useRef(false);
+  useEffect(() => {
+    if (restoredFromStorage && !welcomedRef.current) {
+      welcomedRef.current = true;
+      toast.success("🦊 Welcome back! Your profile is ready to go!");
+    }
+  }, [restoredFromStorage]);
 
   const handleApplyStrategy = () => {
     const source = originalTopFive ?? topFive;
@@ -53,6 +62,11 @@ const MatchInner = () => {
 
   const handleNewSearch = () => {
     if (confirm("Start a new search? This will reload the page and clear your chat.")) {
+      try {
+        localStorage.removeItem("dearuni_saved_schools");
+      } catch {
+        /* ignore */
+      }
       window.location.reload();
     }
   };

@@ -1,5 +1,12 @@
-import { createContext, useContext, useState, ReactNode } from "react";
-import { DEFAULT_STRATEGY, type TierStrategy } from "@/lib/strategy";
+import { createContext, useContext, useEffect, useMemo, useRef, useState, ReactNode } from "react";
+import { DEFAULT_STRATEGY, PRESETS, type TierStrategy } from "@/lib/strategy";
+import {
+  loadProfile,
+  loadStrategy,
+  saveProfile,
+  saveStrategy,
+  debounce,
+} from "@/services/storage";
 
 export type Nationality =
   | ""
@@ -94,12 +101,88 @@ type Ctx = {
   setProfile: React.Dispatch<React.SetStateAction<Profile>>;
   filledCount: number;
   totalCount: number;
+  /** True after we've attempted to hydrate from localStorage AND found a saved profile. */
+  restoredFromStorage: boolean;
 };
 
 const ProfileContext = createContext<Ctx | undefined>(undefined);
 
+/** Map a TierStrategy back to a known preset name (or "custom"). */
+const presetNameOf = (s: TierStrategy): string => {
+  const hit = PRESETS.find(
+    (p) => p.mix.safety === s.safety && p.mix.target === s.target && p.mix.reach === s.reach,
+  );
+  return hit?.key ?? "custom";
+};
+
 export const ProfileProvider = ({ children }: { children: ReactNode }) => {
-  const [profile, setProfile] = useState<Profile>(defaultProfile);
+  // Synchronous hydration from localStorage so the first render already has the user's data.
+  const [{ initialProfile, restored }] = useState(() => {
+    const stored = loadProfile();
+    const storedStrategy = loadStrategy();
+    if (!stored && !storedStrategy) {
+      return { initialProfile: defaultProfile, restored: false };
+    }
+    const merged: Profile = {
+      ...defaultProfile,
+      ...(stored
+        ? {
+            gpa: stored.gpa ?? defaultProfile.gpa,
+            sat: stored.sat ?? defaultProfile.sat,
+            budget: stored.budget ?? defaultProfile.budget,
+            field: stored.fieldOfStudy ?? "",
+            homeState: stored.state ?? "",
+            nationality: (stored.nationality ?? "") as Profile["nationality"],
+            extracurriculars: stored.extracurriculars ?? "",
+            weights: stored.weights ?? defaultProfile.weights,
+          }
+        : {}),
+      tierStrategy: storedStrategy
+        ? { safety: storedStrategy.safety, target: storedStrategy.target, reach: storedStrategy.reach }
+        : defaultProfile.tierStrategy,
+    };
+    return { initialProfile: merged, restored: !!stored };
+  });
+
+  const [profile, setProfile] = useState<Profile>(initialProfile);
+
+  // Debounced profile saver — recreated once per provider instance.
+  const debouncedSaveProfile = useRef(
+    debounce((p: Profile) => {
+      saveProfile({
+        gpa: p.gpa,
+        sat: p.sat,
+        budget: p.budget,
+        fieldOfStudy: p.field,
+        state: p.homeState,
+        nationality: p.nationality,
+        extracurriculars: p.extracurriculars,
+        weights: p.weights,
+      });
+    }, 500),
+  ).current;
+
+  // Persist profile fields (debounced) — skip the very first render to avoid stamping updatedAt
+  // before the user actually does anything.
+  const firstRun = useRef(true);
+  useEffect(() => {
+    if (firstRun.current) {
+      firstRun.current = false;
+      return;
+    }
+    debouncedSaveProfile(profile);
+  }, [profile, debouncedSaveProfile]);
+
+  // Persist strategy immediately on every change.
+  useEffect(() => {
+    if (firstRun.current) return;
+    saveStrategy({
+      safety: profile.tierStrategy.safety,
+      target: profile.tierStrategy.target,
+      reach: profile.tierStrategy.reach,
+      presetName: presetNameOf(profile.tierStrategy),
+    });
+  }, [profile.tierStrategy]);
 
   // Counted fields: nationality, sat, gpa, budget, field (+ homeState if US)
   const requiresState = profile.nationality === "United States";
@@ -112,11 +195,12 @@ export const ProfileProvider = ({ children }: { children: ReactNode }) => {
   if (profile.field) filledCount++;
   if (requiresState && profile.homeState) filledCount++;
 
-  return (
-    <ProfileContext.Provider value={{ profile, setProfile, filledCount, totalCount }}>
-      {children}
-    </ProfileContext.Provider>
+  const value = useMemo(
+    () => ({ profile, setProfile, filledCount, totalCount, restoredFromStorage: restored }),
+    [profile, filledCount, totalCount, restored],
   );
+
+  return <ProfileContext.Provider value={value}>{children}</ProfileContext.Provider>;
 };
 
 export const useProfile = () => {
