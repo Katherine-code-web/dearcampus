@@ -535,21 +535,12 @@ const ResultsPanel = ({ topFive, strategy, onApplyStrategy, onClose, onNewSearch
       </div>
 
       {topFive && topFive.length > 0 && (
-        <div className="flex items-center justify-between gap-2 px-4 py-2 bg-[hsl(var(--mint-soft))] border-b border-navy/10">
+        <div className="flex items-center gap-2 px-4 py-2 bg-[hsl(var(--mint-soft))] border-b border-navy/10">
           <div className="flex items-center gap-1.5 text-[11px] font-extrabold">
             <span className="px-2 py-0.5 rounded-full" style={{ background: "hsl(var(--mint-bg) / 0.18)", color: "hsl(168 60% 28%)" }}>🛡️ {counts.safety}</span>
             <span className="px-2 py-0.5 rounded-full" style={{ background: "hsl(var(--gold) / 0.22)", color: "hsl(36 90% 32%)" }}>🎯 {counts.target}</span>
             <span className="px-2 py-0.5 rounded-full" style={{ background: "hsl(var(--coral) / 0.18)", color: "hsl(var(--coral))" }}>🚀 {counts.reach}</span>
           </div>
-          {strategy && !matchesStrategy && onApplyStrategy && (
-            <button
-              onClick={onApplyStrategy}
-              className="text-[11px] font-extrabold px-2.5 py-1 rounded-full text-white bg-coral hover:scale-105 transition-transform"
-              title={`Re-bucket to ${strategy.safety}/${strategy.target}/${strategy.reach}`}
-            >
-              Apply {strategy.safety}-{strategy.target}-{strategy.reach}
-            </button>
-          )}
         </div>
       )}
 
