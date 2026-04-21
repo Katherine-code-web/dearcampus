@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import Navbar from "@/components/Navbar";
 import Mascot from "@/components/Mascot";
@@ -9,8 +9,9 @@ import { ProfileProvider, useProfile } from "@/context/ProfileContext";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Menu, Trophy } from "lucide-react";
-import { useAgentChat } from "@/hooks/useAgentChat";
+import { useAgentChat, type TopFiveSchool } from "@/hooks/useAgentChat";
 import { rebucketByStrategy } from "@/lib/strategy";
+import { TIPS, pickTipFor } from "@/lib/foxTips";
 
 const MatchInner = () => {
   const { profile, restoredFromStorage } = useProfile();
@@ -25,16 +26,47 @@ const MatchInner = () => {
     error,
     sendMessage,
     pushAssistantTip,
+    pushTip,
+    resetSearch,
+    restoredFromStorage: chatRestored,
   } = useAgentChat();
 
-  // One-time welcome-back toast when we restored a saved profile.
+  // One-time welcome-back toast when profile was restored.
   const welcomedRef = useRef(false);
   useEffect(() => {
-    if (restoredFromStorage && !welcomedRef.current) {
+    if ((restoredFromStorage || chatRestored) && !welcomedRef.current) {
       welcomedRef.current = true;
-      toast.success("🦊 Welcome back! Your profile is ready to go!");
+      const remaining = maxRequests - requestCount;
+      toast.success(
+        chatRestored
+          ? `🦊 Welcome back! You have ${remaining} questions left 🎟️`
+          : "🦊 Welcome back! Your profile is ready to go!",
+      );
     }
-  }, [restoredFromStorage]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [restoredFromStorage, chatRestored]);
+
+  /* ───── Tip engine — fires free Fox tips based on UI state ───── */
+  const tipCtx = useMemo(
+    () => ({
+      profile,
+      hasResults: !!(topFive && topFive.length > 0),
+      remaining: maxRequests - requestCount,
+      messageCount: messages.length,
+    }),
+    [profile, topFive, requestCount, maxRequests, messages.length],
+  );
+
+  // Track which tips have already fired in THIS render lifetime so we don't
+  // re-evaluate against a stale set. The hook itself also persists.
+  const firedThisLifetime = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const id = pickTipFor(tipCtx, firedThisLifetime.current);
+    if (!id) return;
+    const tip = TIPS[id];
+    firedThisLifetime.current.add(id);
+    pushTip(id, tip.content, tip.quickReplies);
+  }, [tipCtx, pushTip]);
 
   const handleApplyStrategy = () => {
     const source = originalTopFive ?? topFive;
@@ -42,17 +74,25 @@ const MatchInner = () => {
     const next = rebucketByStrategy(source, profile.tierStrategy);
     setTopFive(next);
     const t = profile.tierStrategy;
-    toast.success(`🎯 Updated to ${t.safety} Safety, ${t.target} Target, ${t.reach} Reach school${t.reach === 1 ? "" : "s"}!`);
+    toast.success(
+      `🎯 Updated to ${t.safety} Safety, ${t.target} Target, ${t.reach} Reach school${t.reach === 1 ? "" : "s"}!`,
+    );
   };
 
-  const handleReachTip = (school: import("@/hooks/useAgentChat").TopFiveSchool, savings: number) => {
+  const handleReachTip = (school: TopFiveSchool, savings: number) => {
     const ap = Math.round((school.admission_probability ?? 0) * 100);
-    const savingsText = savings > 0
-      ? `but with $${Math.round(savings).toLocaleString()} in aid, it's worth a shot!`
-      : "but the right scholarships could close the cost gap!";
+    const savingsText =
+      savings > 0
+        ? `but with $${Math.round(savings).toLocaleString()} in aid, it's worth a shot!`
+        : "but the right scholarships could close the cost gap!";
     pushAssistantTip(
       `🦊 Heads up! ${school.school_name} only admits ${ap}% — ${savingsText} Want me to find scholarships to close the gap?`,
-      [{ label: "💰 Yes, find scholarships!", prompt: `Find scholarships I can apply for at ${school.school_name}` }],
+      [
+        {
+          label: "💰 Yes, find scholarships!",
+          prompt: `Find scholarships I can apply for at ${school.school_name}`,
+        },
+      ],
     );
   };
 
@@ -60,15 +100,26 @@ const MatchInner = () => {
     sendMessage(prompt, profile);
   };
 
+  /** "Start a new search" — clears chat/quota/schools/tips, keeps profile. */
   const handleNewSearch = () => {
-    if (confirm("Start a new search? This will reload the page and clear your chat.")) {
-      try {
-        localStorage.removeItem("dearuni_saved_schools");
-      } catch {
-        /* ignore */
-      }
-      window.location.reload();
-    }
+    if (
+      !confirm(
+        "Start a new search? This clears your chat and gives you 10 fresh questions. Your profile and strategy stay.",
+      )
+    )
+      return;
+    resetSearch();
+    setShowResults(false);
+    setResultsSheetOpen(false);
+    firedThisLifetime.current = new Set();
+    toast.success("🦊 Fresh start! 10 questions ready 🎟️");
+  };
+
+  const handleClearChat = () => {
+    resetSearch();
+    setShowResults(false);
+    setResultsSheetOpen(false);
+    firedThisLifetime.current = new Set();
   };
 
   const handleAskFollowUp = () => {
@@ -155,6 +206,8 @@ const MatchInner = () => {
             error={error}
             onSend={handleSend}
             onQuickReply={handleQuickReply}
+            onNewSearch={handleNewSearch}
+            onClearChat={handleClearChat}
           />
         </section>
         {showResults && (
@@ -182,6 +235,8 @@ const MatchInner = () => {
           error={error}
           onSend={handleSend}
           onQuickReply={handleQuickReply}
+          onNewSearch={handleNewSearch}
+          onClearChat={handleClearChat}
         />
       </div>
       <Mascot />
