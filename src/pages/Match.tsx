@@ -100,6 +100,7 @@ const MatchInner = () => {
                 onClose={() => setResultsSheetOpen(false)}
                 onNewSearch={handleNewSearch}
                 onAskFollowUp={handleAskFollowUp}
+                onReachTip={handleReachTip}
               />
             </SheetContent>
           </Sheet>
