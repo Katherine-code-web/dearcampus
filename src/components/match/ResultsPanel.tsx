@@ -92,12 +92,14 @@ const Tile = ({
   emoji,
   accent = "hsl(var(--coral))",
   extra,
+  benchmark,
 }: {
   label: string;
   value: string;
   emoji: string;
   accent?: string;
   extra?: React.ReactNode;
+  benchmark?: { text: string; color: string } | null;
 }) => (
   <div
     className="rounded-2xl p-3 text-center transition-transform hover:-translate-y-1"
@@ -110,6 +112,11 @@ const Tile = ({
     <div className="mt-1 text-base font-extrabold" style={{ color: accent }}>
       {value}
     </div>
+    {benchmark && (
+      <div className="mt-0.5 text-[9px] font-bold leading-tight" style={{ color: benchmark.color }}>
+        {benchmark.text}
+      </div>
+    )}
     {extra}
   </div>
 );
