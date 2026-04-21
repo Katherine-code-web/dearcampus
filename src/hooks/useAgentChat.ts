@@ -231,6 +231,7 @@ export const useAgentChat = () => {
                 ),
               }));
               if (evt.tool_name === "rank_and_recommend" && evt.result?.top_5) {
+                originalTopFiveRef.current = evt.result.top_5;
                 setTopFive(evt.result.top_5);
               }
             } else if (evt.type === "final") {
