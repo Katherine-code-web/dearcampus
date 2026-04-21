@@ -2,6 +2,7 @@
 // deno-lint-ignore-file no-explicit-any
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -28,6 +29,14 @@ PERSONA RULES (apply to EVERY response):
 DATA RULES:
 - ALWAYS use tools to get real data. Never guess statistics.
 - Be encouraging but realistic about admission chances.
+
+SALARY / EARNINGS RULES (CRITICAL):
+- When the rank_and_recommend result includes a "major_salary" object for a school, ALWAYS use it instead of the school's overall 10-year average.
+- ALWAYS report salaries as a RANGE using "min–max" format. NEVER give a single median, average, or "typical" number.
+  ✅ "Business grads at Bentley typically earn $53K–$87K in their first year."
+  ❌ "The median salary is $71,000." / "Average earnings are $65,000." / "You can expect $71K."
+- The range reminds the student that outcomes vary by individual and program.
+- If major_salary is null for a school, say: "I don't have major-specific data for [school] — their overall median is $X but [major] grads may differ significantly."
 
 EFFICIENT WORKFLOW — complete this in as few tool rounds as possible:
 
