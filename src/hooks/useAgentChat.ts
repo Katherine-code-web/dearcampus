@@ -1,5 +1,11 @@
 import { useCallback, useRef, useState } from "react";
 import type { Profile } from "@/context/ProfileContext";
+import {
+  containsScholarshipTrigger,
+  getScholarshipLinks,
+  pickFoxLine,
+  type ScholarshipLink,
+} from "@/lib/scholarships";
 
 export type ToolEvent = {
   id: string;
@@ -8,12 +14,18 @@ export type ToolEvent = {
   summary: string;
 };
 
+export type ScholarshipPayload = {
+  foxLine: string;
+  links: ScholarshipLink[];
+};
+
 export type ChatMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
   tools?: ToolEvent[];
   thinking?: boolean;
+  scholarships?: ScholarshipPayload;
 };
 
 export type TopFiveSchool = {
@@ -88,6 +100,18 @@ export const useAgentChat = () => {
       }
       setError(null);
 
+      const triggered = containsScholarshipTrigger(userText);
+      const scholarships: ScholarshipPayload | undefined = triggered
+        ? {
+            foxLine: pickFoxLine(),
+            links: getScholarshipLinks({
+              field: profile?.field,
+              homeState: profile?.homeState,
+              isUS: profile?.nationality === "United States",
+            }),
+          }
+        : undefined;
+
       const userMsg: ChatMessage = {
         id: crypto.randomUUID(),
         role: "user",
@@ -100,6 +124,7 @@ export const useAgentChat = () => {
         content: "",
         tools: [],
         thinking: true,
+        scholarships,
       };
 
       // chat_history sent to backend (excluding the new user msg)

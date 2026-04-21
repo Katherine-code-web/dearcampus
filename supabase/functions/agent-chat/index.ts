@@ -36,7 +36,11 @@ Step 4: Similarly, call calculate_cost_by_nationality for those same 6-8 schools
 
 Step 5: Call rank_and_recommend ONCE with all gathered data.
 
-Step 6: Write a clear, warm Top 5 summary with:
+Step 6: Write a clear, warm Top 5 summary. CRITICAL ORDERING RULE:
+        - You MUST list the schools in EXACTLY the same order returned by rank_and_recommend's top_5 array.
+        - Do NOT re-rank, re-order, or substitute schools based on your own judgment.
+        - The first school in top_5 is #1, the second is #2, etc. The UI table is sorted by the same composite Value Score and MUST match your text.
+        For each school include:
         - School name, location, type (public/private)
         - Estimated annual cost after aid
         - Median earnings 10 years after graduation
