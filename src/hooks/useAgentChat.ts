@@ -267,6 +267,21 @@ export const useAgentChat = () => {
     [isStreaming, messages, requestCount],
   );
 
+  const pushAssistantTip = useCallback((content: string, quickReplies?: QuickReply[]) => {
+    setMessages((prev) => {
+      if (prev.length && prev[prev.length - 1].content === content) return prev;
+      return [
+        ...prev,
+        {
+          id: crypto.randomUUID(),
+          role: "assistant",
+          content,
+          quickReplies,
+        },
+      ];
+    });
+  }, []);
+
   return {
     messages,
     isStreaming,
@@ -275,5 +290,6 @@ export const useAgentChat = () => {
     topFive,
     error,
     sendMessage,
+    pushAssistantTip,
   };
 };
