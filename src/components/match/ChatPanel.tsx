@@ -63,7 +63,7 @@ const ChatPanel = ({
           )}
 
           {messages.map((m) => (
-            <MessageBubble key={m.id} message={m} />
+            <MessageBubble key={m.id} message={m} onQuickReply={onQuickReply} />
           ))}
         </div>
       </div>
