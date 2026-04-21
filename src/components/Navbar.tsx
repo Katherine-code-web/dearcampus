@@ -42,6 +42,9 @@ const Navbar = () => {
           <NavLink to="/about" className={linkClass}>
             About
           </NavLink>
+          <NavLink to="/about-data" className={linkClass}>
+            📊 Data
+          </NavLink>
         </div>
       </nav>
     </header>
