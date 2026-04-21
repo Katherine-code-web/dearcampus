@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { X, BarChart3, RotateCw, MessageCircle, Download, ExternalLink, Search } from "lucide-react";
+import { X, BarChart3, RotateCw, MessageCircle, Download, ExternalLink, Search, Info } from "lucide-react";
 import { toast } from "sonner";
 import { celebrate } from "@/lib/celebrate";
 import { tierFromRatio } from "@/lib/tiers";
@@ -62,7 +63,19 @@ const CategoryStamp = ({ cat }: { cat?: string }) => {
   );
 };
 
-/* count-up */
+/* Tiny info-icon link → /about-data#section */
+const InfoLink = ({ to, label }: { to: string; label: string }) => (
+  <Link
+    to={to}
+    aria-label={label}
+    title={`Learn how ${label} is calculated`}
+    className="inline-flex items-center justify-center w-3 h-3 rounded-full text-muted-foreground hover:text-mint-bg hover:underline transition-colors"
+    onClick={(e) => e.stopPropagation()}
+  >
+    <Info className="w-3 h-3" />
+  </Link>
+);
+
 const useCountUp = (target: number, duration = 1100, delay = 0) => {
   const [value, setValue] = useState(0);
   useEffect(() => {
@@ -198,7 +211,9 @@ const SchoolCard = ({
 
       <div className="mt-3 mb-3">
         <div className="flex justify-between mb-1">
-          <span className="text-xs font-extrabold text-navy">💘 Vibe Check Score</span>
+          <span className="text-xs font-extrabold text-navy inline-flex items-center gap-1">
+            💘 Vibe Check Score <InfoLink to="/about-data#vibe" label="Vibe Score" />
+          </span>
           <span className="text-sm font-extrabold" style={{ color: "hsl(var(--navy))" }}>
             {animatedScore.toFixed(1)}/10
           </span>
@@ -266,6 +281,7 @@ const SchoolCard = ({
         >
           <div className="text-[10px] font-extrabold uppercase tracking-wide text-muted-foreground flex items-center justify-center gap-1">
             <span>🚪</span><span>Admit</span>
+            <InfoLink to="/about-data#admit" label="Admit Rate" />
           </div>
           <div className="mt-1 text-base font-extrabold text-navy">{fmtPct(ap)}</div>
           {admitBench && (
@@ -308,7 +324,9 @@ const SchoolCard = ({
           </div>
           {roi !== null && (
             <>
-              <div className="mt-1 text-[10px] font-extrabold text-navy">ROI {roi.toFixed(1)}/10</div>
+              <div className="mt-1 text-[10px] font-extrabold text-navy inline-flex items-center gap-1">
+                ROI {roi.toFixed(1)}/10 <InfoLink to="/about-data#roi" label="ROI Score" />
+              </div>
               <div className="mt-0.5 h-1.5 w-full rounded-full bg-white/60 overflow-hidden">
                 <div
                   className="h-full rounded-full"

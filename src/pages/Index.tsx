@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Mascot from "@/components/Mascot";
+import Footer from "@/components/Footer";
 import StatsBar from "@/components/StatsBar";
 import cheetahImg from "@/assets/chibi-cheetah.png";
 import foxImg from "@/assets/chibi-fox.png";
@@ -151,14 +152,7 @@ const Index = () => {
         </div>
       </section>
 
-      {/* Footer */}
-      <footer className="border-t-2 border-dashed border-navy/10 py-8 px-6 bg-white">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3 text-sm text-muted-foreground">
-          <p className="font-bold">✉️ DearUni — Powered by College Scorecard & Claude AI</p>
-          <p className="opacity-70">✦ Made with love for students everywhere</p>
-        </div>
-      </footer>
-
+      <Footer />
       <Mascot />
     </div>
   );
