@@ -4,75 +4,89 @@
 
 @layer base {
   :root {
-    /* Brand palette */
-    --navy: 222 47% 11%;
-    --indigo: 244 55% 34%;
-    --teal: 173 80% 32%;
-    --teal-light: 172 79% 40%;
-    --gold: 38 92% 50%;
-    --coral: 0 84% 60%;
-    --surface: 210 40% 98%;
+    /* Zootopia/Pixar brand palette */
+    --navy: 222 55% 14%;
+    --navy-deep: 224 62% 9%;
+    --indigo: 244 55% 38%;
+    --gold: 42 100% 58%;
+    --gold-soft: 44 100% 72%;
+    --coral: 14 92% 62%;
+    --coral-soft: 14 100% 78%;
+    --mint: 158 70% 55%;
+    --mint-soft: 158 75% 78%;
+    --grape: 268 70% 62%;
+    --sky: 200 95% 70%;
+    --cream: 40 60% 97%;
+
+    /* legacy aliases (kept so old class refs don't break) */
+    --teal: 158 70% 45%;
+    --teal-light: 158 75% 60%;
+    --surface: 40 60% 97%;
     --text: 222 47% 17%;
-    --text-muted: 215 16% 47%;
+    --text-muted: 222 16% 42%;
 
     /* Shadcn semantic tokens */
-    --background: 210 40% 98%;
-    --foreground: 222 47% 17%;
+    --background: 40 60% 97%;
+    --foreground: 222 55% 14%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 17%;
+    --card-foreground: 222 55% 14%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 17%;
+    --popover-foreground: 222 55% 14%;
 
-    --primary: 173 80% 32%;
+    --primary: 14 92% 62%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 244 55% 34%;
+    --secondary: 222 55% 14%;
     --secondary-foreground: 0 0% 100%;
 
-    --muted: 210 40% 96%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 40 40% 94%;
+    --muted-foreground: 222 16% 42%;
 
-    --accent: 38 92% 50%;
-    --accent-foreground: 222 47% 11%;
+    --accent: 42 100% 58%;
+    --accent-foreground: 222 55% 14%;
 
     --destructive: 0 84% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --border: 214 32% 91%;
-    --input: 214 32% 91%;
-    --ring: 173 80% 32%;
+    --border: 30 30% 88%;
+    --input: 30 30% 88%;
+    --ring: 14 92% 62%;
 
-    --radius: 0.75rem;
+    --radius: 1.25rem;
 
     /* Gradients & shadows */
-    --gradient-hero: linear-gradient(135deg, hsl(var(--navy)) 0%, hsl(var(--indigo)) 100%);
-    --gradient-teal: linear-gradient(135deg, hsl(var(--teal)) 0%, hsl(var(--teal-light)) 100%);
-    --shadow-glow: 0 20px 60px -15px hsl(var(--teal) / 0.4);
-    --shadow-card: 0 10px 40px -10px hsl(var(--navy) / 0.15);
+    --gradient-hero: radial-gradient(ellipse at top, hsl(var(--indigo)) 0%, hsl(var(--navy-deep)) 70%);
+    --gradient-sunrise: linear-gradient(135deg, hsl(var(--coral)) 0%, hsl(var(--gold)) 100%);
+    --gradient-meadow: linear-gradient(135deg, hsl(var(--mint)) 0%, hsl(var(--sky)) 100%);
+    --gradient-adventure: linear-gradient(135deg, hsl(var(--coral)) 0%, hsl(var(--gold)) 50%, hsl(var(--mint)) 100%);
+    --gradient-teal: linear-gradient(135deg, hsl(var(--coral)) 0%, hsl(var(--gold)) 100%);
+    --shadow-glow: 0 20px 60px -15px hsl(var(--coral) / 0.45);
+    --shadow-bubbly: 0 12px 32px -8px hsl(var(--navy) / 0.18), 0 2px 6px hsl(var(--navy) / 0.06);
+    --shadow-card: 0 12px 32px -8px hsl(var(--navy) / 0.18);
   }
 
   .dark {
-    --background: 222 47% 11%;
-    --foreground: 210 40% 98%;
-    --card: 222 47% 14%;
-    --card-foreground: 210 40% 98%;
-    --popover: 222 47% 14%;
-    --popover-foreground: 210 40% 98%;
-    --primary: 172 79% 40%;
-    --primary-foreground: 222 47% 11%;
-    --secondary: 244 55% 44%;
+    --background: 224 62% 9%;
+    --foreground: 40 60% 97%;
+    --card: 224 50% 14%;
+    --card-foreground: 40 60% 97%;
+    --popover: 224 50% 14%;
+    --popover-foreground: 40 60% 97%;
+    --primary: 14 92% 62%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 244 55% 50%;
     --secondary-foreground: 0 0% 100%;
-    --muted: 217 33% 17%;
-    --muted-foreground: 215 20% 65%;
-    --accent: 38 92% 50%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 63% 31%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 217 33% 20%;
-    --input: 217 33% 20%;
-    --ring: 172 79% 40%;
+    --muted: 224 30% 20%;
+    --muted-foreground: 40 20% 70%;
+    --accent: 42 100% 58%;
+    --accent-foreground: 222 55% 14%;
+    --destructive: 0 63% 41%;
+    --destructive-foreground: 40 60% 97%;
+    --border: 224 30% 22%;
+    --input: 224 30% 22%;
+    --ring: 14 92% 62%;
   }
 }
 
@@ -81,31 +95,85 @@
     @apply border-border;
   }
   body {
-    @apply bg-background text-foreground font-sans antialiased;
-    font-family: 'DM Sans', system-ui, sans-serif;
+    @apply bg-background text-foreground antialiased;
+    font-family: 'Inter', 'DM Sans', system-ui, sans-serif;
   }
-  h1, h2, h3, .font-display {
-    font-family: 'Playfair Display', Georgia, serif;
+  h1, h2, h3, h4, .font-display {
+    font-family: 'Fredoka', 'Nunito', system-ui, sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
 }
 
 @layer utilities {
   .glass {
-    @apply bg-white/10 backdrop-blur-md border border-white/20;
+    @apply bg-white/15 backdrop-blur-md border border-white/25;
   }
   .glass-card {
-    @apply bg-white/95 backdrop-blur-sm border border-white/40;
+    @apply bg-white/95 backdrop-blur-sm border border-white/60;
   }
   .gradient-hero {
     background: var(--gradient-hero);
   }
   .gradient-teal {
-    background: var(--gradient-teal);
+    background: var(--gradient-sunrise);
+  }
+  .gradient-sunrise {
+    background: var(--gradient-sunrise);
+  }
+  .gradient-meadow {
+    background: var(--gradient-meadow);
+  }
+  .gradient-adventure {
+    background: var(--gradient-adventure);
   }
   .shadow-glow {
     box-shadow: var(--shadow-glow);
   }
+  .shadow-bubbly {
+    box-shadow: var(--shadow-bubbly);
+  }
   .shadow-card {
     box-shadow: var(--shadow-card);
   }
+  .tilt-hover {
+    transition: transform 280ms cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 280ms ease;
+  }
+  .tilt-hover:hover {
+    transform: translateY(-4px) rotate(-0.6deg);
+    box-shadow: var(--shadow-bubbly);
+  }
 }
+
+/* Floating particles for hero */
+@keyframes float-up {
+  0% { transform: translateY(100vh) translateX(0) rotate(0deg); opacity: 0; }
+  10% { opacity: 0.7; }
+  90% { opacity: 0.7; }
+  100% { transform: translateY(-10vh) translateX(40px) rotate(360deg); opacity: 0; }
+}
+.particle {
+  position: absolute;
+  pointer-events: none;
+  animation: float-up linear infinite;
+}
+
+/* Mascot bobbing */
+@keyframes mascot-bob {
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-6px) rotate(2deg); }
+}
+.mascot-bob { animation: mascot-bob 3.5s ease-in-out infinite; }
+
+@keyframes bubble-pop {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.05); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.bubble-pop { animation: bubble-pop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+@keyframes stagger-up {
+  0% { opacity: 0; transform: translateY(14px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+.stagger-up { animation: stagger-up 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
