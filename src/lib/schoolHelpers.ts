@@ -80,15 +80,19 @@ export const admitBadge = (p?: number): AdmitBadge | null => {
 };
 
 export const computeRoiScore = (s: TopFiveSchool): number | null => {
+  // Prefer the server-computed ROI (major-based) when present.
+  if (typeof s.roi_score === "number") return s.roi_score;
   if (!s.median_earnings_10yr || !s.estimated_annual_cost) return null;
-  // ROI = 10yr earnings ÷ 4-year total cost, scaled to 0–10.
-  // Example: $90,768 / ($31,892 × 4) = 0.71 → 7.1/10
+  // Fallback: 10yr earnings ÷ 4-year total cost, scaled to 0–10.
   const fourYearCost = s.estimated_annual_cost * 4;
   if (fourYearCost <= 0) return null;
   const raw = (s.median_earnings_10yr / fourYearCost) * 10;
   const score = Math.max(0, Math.min(10, raw));
   return Math.round(score * 10) / 10;
 };
+
+export const roiBasisLabel = (s: TopFiveSchool): string =>
+  s.roi_basis === "major" ? "major" : "all-major avg";
 
 /** National benchmark constants used for the comparison hint lines. */
 export const NATIONAL_AVG_ADMIT = 0.68; // ~68% national avg admit rate
