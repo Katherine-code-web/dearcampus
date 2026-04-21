@@ -218,26 +218,44 @@ const SchoolCard = ({
 
       <div className="grid grid-cols-3 gap-2 mb-3">
         <Tile label="Cost" emoji="💰" value={fmtMoney(cost)} accent="hsl(var(--coral))" />
-        <Tile
-          label="After Aid"
-          emoji="🎁"
-          value={fmtMoney(netAfterAid)}
-          accent="hsl(var(--gold))"
-          extra={
-            savings > 0 ? (
-              <div
-                className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-extrabold px-2 py-0.5 rounded-full"
-                style={{
-                  background: "hsl(var(--mint-bg) / 0.2)",
-                  color: "hsl(168 70% 28%)",
-                  border: "1.5px solid hsl(var(--mint-bg))",
-                }}
-              >
-                ✅ Save ${Math.round(savings).toLocaleString()}
-              </div>
-            ) : null
-          }
-        />
+        {hasAid ? (
+          <Tile
+            label="After Aid"
+            emoji="🎁"
+            value={fmtMoney(netAfterAid)}
+            accent="hsl(var(--gold))"
+            benchmark={aidBench}
+            extra={
+              savings > 0 ? (
+                <div
+                  className="mt-1 inline-flex items-center gap-0.5 text-[10px] font-extrabold px-2 py-0.5 rounded-full"
+                  style={{
+                    background: "hsl(var(--mint-bg) / 0.2)",
+                    color: "hsl(168 70% 28%)",
+                    border: "1.5px solid hsl(var(--mint-bg))",
+                  }}
+                >
+                  ✅ Save ${Math.round(savings).toLocaleString()}
+                </div>
+              ) : null
+            }
+          />
+        ) : (
+          <div
+            className="rounded-2xl p-3 text-center flex flex-col items-center justify-center"
+            style={{
+              background: "hsl(var(--muted) / 0.4)",
+              border: `2px dashed hsl(var(--muted-foreground) / 0.25)`,
+            }}
+          >
+            <div className="text-[10px] font-extrabold uppercase tracking-wide text-muted-foreground">
+              💰 Aid
+            </div>
+            <div className="mt-1 text-[11px] italic text-muted-foreground leading-tight">
+              No aid data available
+            </div>
+          </div>
+        )}
         <div
           className="rounded-2xl p-3 text-center transition-transform hover:-translate-y-1 flex flex-col items-center justify-center"
           style={{
@@ -250,6 +268,11 @@ const SchoolCard = ({
             <span>🚪</span><span>Admit</span>
           </div>
           <div className="mt-1 text-base font-extrabold text-navy">{fmtPct(ap)}</div>
+          {admitBench && (
+            <div className="mt-0.5 text-[9px] font-bold leading-tight" style={{ color: admitBench.color }}>
+              {admitBench.text}
+            </div>
+          )}
           {aBadge && (
             <TooltipProvider delayDuration={150}>
               <Tooltip>
