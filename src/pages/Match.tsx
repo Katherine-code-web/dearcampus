@@ -150,6 +150,7 @@ const MatchInner = () => {
           maxRequests={maxRequests}
           error={error}
           onSend={handleSend}
+          onQuickReply={handleQuickReply}
         />
       </div>
       <Mascot />
