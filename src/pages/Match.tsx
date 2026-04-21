@@ -13,17 +13,28 @@ import { useAgentChat } from "@/hooks/useAgentChat";
 import { rebucketByStrategy } from "@/lib/strategy";
 
 const MatchInner = () => {
-  const { profile } = useProfile();
+  const { profile, setProfile } = useProfile();
   const {
     messages,
     isStreaming,
     requestCount,
     maxRequests,
     topFive,
+    setTopFive,
+    originalTopFive,
     error,
     sendMessage,
     pushAssistantTip,
   } = useAgentChat();
+
+  const handleApplyStrategy = () => {
+    const source = originalTopFive ?? topFive;
+    if (!source) return;
+    const next = rebucketByStrategy(source, profile.tierStrategy);
+    setTopFive(next);
+    const t = profile.tierStrategy;
+    toast.success(`🎯 Updated to ${t.safety} Safety, ${t.target} Target, ${t.reach} Reach school${t.reach === 1 ? "" : "s"}!`);
+  };
 
   const handleReachTip = (school: import("@/hooks/useAgentChat").TopFiveSchool, savings: number) => {
     const ap = Math.round((school.admission_probability ?? 0) * 100);
