@@ -12,6 +12,7 @@ type Props = {
   maxRequests: number;
   error: string | null;
   onSend: (text: string) => void;
+  onQuickReply?: (prompt: string) => void;
 };
 
 const ChatPanel = ({
