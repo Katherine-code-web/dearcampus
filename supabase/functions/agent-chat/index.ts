@@ -53,7 +53,7 @@ Step 4: Similarly, call calculate_cost_by_nationality for those same 6-8 schools
         IN A SINGLE ROUND (multiple tool calls in one response).
         Pass the tuition data you already have from Step 1.
 
-Step 5: Call rank_and_recommend ONCE with all gathered data. CRITICAL: include `unitid` (= the `id` field from search_candidate_schools) on every candidate so we can fetch major-specific salary ranges from our database.
+Step 5: Call rank_and_recommend ONCE with all gathered data. CRITICAL: include the unitid (= the id field from search_candidate_schools) on every candidate so we can fetch major-specific salary ranges from our database.
 
 Step 6: Write a clear, warm Top 5 summary. CRITICAL ORDERING RULE:
         - You MUST list the schools in EXACTLY the same order returned by rank_and_recommend's top_5 array.
