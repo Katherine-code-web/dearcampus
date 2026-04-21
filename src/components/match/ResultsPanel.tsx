@@ -8,6 +8,8 @@ import { celebrate } from "@/lib/celebrate";
 import { tierFromRatio } from "@/lib/tiers";
 import {
   admitBadge,
+  admitBenchmark,
+  aidBenchmark,
   computeRoiScore,
   fastwebSchoolSearch,
   filterSchoolScholarships,
