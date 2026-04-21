@@ -77,6 +77,44 @@ const InfoLink = ({ to, label }: { to: string; label: string }) => (
   </Link>
 );
 
+/* Major-specific salary block — RANGE ONLY, never a single number */
+const MajorSalaryBlock = ({
+  field,
+  ms,
+}: {
+  field?: string;
+  ms?: MajorSalary | null;
+}) => {
+  if (!ms) return null;
+  const benchMap = {
+    above: { text: "🟢 Above national avg", color: "hsl(168 60% 30%)" },
+    near: { text: "🟡 Near national avg", color: "hsl(36 90% 36%)" },
+    below: { text: "🟠 Below national avg", color: "hsl(20 90% 38%)" },
+  } as const;
+  const bench = benchMap[ms.vs_national];
+  const fieldLabel = field ?? "Major";
+  return (
+    <div
+      className="mb-3 rounded-2xl p-3"
+      style={{
+        background: "hsl(var(--mint-bg) / 0.10)",
+        border: "2px solid hsl(var(--mint-bg) / 0.45)",
+      }}
+    >
+      <div className="text-[11px] font-extrabold text-navy uppercase tracking-wide flex items-center justify-between gap-2">
+        <span>📚 {fieldLabel} grads (1yr)</span>
+        <span className="text-[10px] font-bold normal-case" style={{ color: bench.color }}>
+          {bench.text}
+        </span>
+      </div>
+      <div className="mt-1 text-lg font-extrabold text-navy">{ms.range}</div>
+      <div className="mt-0.5 text-[10px] text-muted-foreground italic">
+        Based on {ms.totalGrads.toLocaleString()} graduates · 1yr after grad
+      </div>
+    </div>
+  );
+};
+
 const useCountUp = (target: number, duration = 1100, delay = 0) => {
   const [value, setValue] = useState(0);
   useEffect(() => {
