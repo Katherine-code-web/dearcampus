@@ -14,7 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      field_of_study: {
+        Row: {
+          cip_code: string
+          cip_title: string | null
+          credential_level: number
+          earn_mdn_1yr: number | null
+          earn_mdn_2yr: number | null
+          grad_count: number | null
+          school_name: string | null
+          unitid: number
+        }
+        Insert: {
+          cip_code: string
+          cip_title?: string | null
+          credential_level: number
+          earn_mdn_1yr?: number | null
+          earn_mdn_2yr?: number | null
+          grad_count?: number | null
+          school_name?: string | null
+          unitid: number
+        }
+        Update: {
+          cip_code?: string
+          cip_title?: string | null
+          credential_level?: number
+          earn_mdn_1yr?: number | null
+          earn_mdn_2yr?: number | null
+          grad_count?: number | null
+          school_name?: string | null
+          unitid?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
