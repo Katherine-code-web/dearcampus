@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import Navbar from "@/components/Navbar";
 import Mascot from "@/components/Mascot";
 import ProfileSidebar from "@/components/match/ProfileSidebar";
@@ -9,6 +10,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Menu, Trophy } from "lucide-react";
 import { useAgentChat } from "@/hooks/useAgentChat";
+import { rebucketByStrategy } from "@/lib/strategy";
 
 const MatchInner = () => {
   const { profile } = useProfile();
@@ -18,10 +20,21 @@ const MatchInner = () => {
     requestCount,
     maxRequests,
     topFive,
+    setTopFive,
+    originalTopFive,
     error,
     sendMessage,
     pushAssistantTip,
   } = useAgentChat();
+
+  const handleApplyStrategy = () => {
+    const source = originalTopFive ?? topFive;
+    if (!source) return;
+    const next = rebucketByStrategy(source, profile.tierStrategy);
+    setTopFive(next);
+    const t = profile.tierStrategy;
+    toast.success(`🎯 Updated to ${t.safety} Safety, ${t.target} Target, ${t.reach} Reach school${t.reach === 1 ? "" : "s"}!`);
+  };
 
   const handleReachTip = (school: import("@/hooks/useAgentChat").TopFiveSchool, savings: number) => {
     const ap = Math.round((school.admission_probability ?? 0) * 100);
@@ -97,6 +110,8 @@ const MatchInner = () => {
             <SheetContent side="bottom" className="h-[85vh] p-0 overflow-hidden">
               <ResultsPanel
                 topFive={topFive}
+                strategy={profile.tierStrategy}
+                onApplyStrategy={handleApplyStrategy}
                 onClose={() => setResultsSheetOpen(false)}
                 onNewSearch={handleNewSearch}
                 onAskFollowUp={handleAskFollowUp}
@@ -132,6 +147,8 @@ const MatchInner = () => {
           <aside className="overflow-hidden">
             <ResultsPanel
               topFive={topFive}
+              strategy={profile.tierStrategy}
+              onApplyStrategy={handleApplyStrategy}
               onClose={() => setShowResults(false)}
               onNewSearch={handleNewSearch}
               onAskFollowUp={handleAskFollowUp}

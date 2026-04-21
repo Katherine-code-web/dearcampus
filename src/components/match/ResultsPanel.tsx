@@ -15,9 +15,12 @@ import {
   tierBorderColor,
 } from "@/lib/schoolHelpers";
 import type { TopFiveSchool } from "@/hooks/useAgentChat";
+import type { TierStrategy } from "@/lib/strategy";
 
 type Props = {
   topFive: TopFiveSchool[] | null;
+  strategy?: TierStrategy;
+  onApplyStrategy?: () => void;
   onClose: () => void;
   onNewSearch?: () => void;
   onAskFollowUp?: () => void;
@@ -469,8 +472,23 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
   );
 };
 
-const ResultsPanel = ({ topFive, onClose, onNewSearch, onAskFollowUp, onReachTip }: Props) => {
+const ResultsPanel = ({ topFive, strategy, onApplyStrategy, onClose, onNewSearch, onAskFollowUp, onReachTip }: Props) => {
   const [compareOpen, setCompareOpen] = useState(false);
+
+  // Actual tier counts in the current results
+  const counts = (topFive ?? []).reduce(
+    (acc, s) => {
+      const c = s.admission_category;
+      if (c === "Safety") acc.safety++;
+      else if (c === "Target") acc.target++;
+      else if (c === "Reach") acc.reach++;
+      return acc;
+    },
+    { safety: 0, target: 0, reach: 0 },
+  );
+  const matchesStrategy = strategy
+    ? counts.safety === strategy.safety && counts.target === strategy.target && counts.reach === strategy.reach
+    : true;
 
   return (
     <div className="h-full flex flex-col bg-white border-l-2 border-navy/10 animate-fade-in">
@@ -480,6 +498,26 @@ const ResultsPanel = ({ topFive, onClose, onNewSearch, onAskFollowUp, onReachTip
           <X className="h-5 w-5" />
         </Button>
       </div>
+
+      {topFive && topFive.length > 0 && (
+        <div className="flex items-center justify-between gap-2 px-4 py-2 bg-[hsl(var(--mint-soft))] border-b border-navy/10">
+          <div className="flex items-center gap-1.5 text-[11px] font-extrabold">
+            <span className="px-2 py-0.5 rounded-full" style={{ background: "hsl(var(--mint-bg) / 0.18)", color: "hsl(168 60% 28%)" }}>🛡️ {counts.safety}</span>
+            <span className="px-2 py-0.5 rounded-full" style={{ background: "hsl(var(--gold) / 0.22)", color: "hsl(36 90% 32%)" }}>🎯 {counts.target}</span>
+            <span className="px-2 py-0.5 rounded-full" style={{ background: "hsl(var(--coral) / 0.18)", color: "hsl(var(--coral))" }}>🚀 {counts.reach}</span>
+          </div>
+          {strategy && !matchesStrategy && onApplyStrategy && (
+            <button
+              onClick={onApplyStrategy}
+              className="text-[11px] font-extrabold px-2.5 py-1 rounded-full text-white bg-coral hover:scale-105 transition-transform"
+              title={`Re-bucket to ${strategy.safety}/${strategy.target}/${strategy.reach}`}
+            >
+              Apply {strategy.safety}-{strategy.target}-{strategy.reach}
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[hsl(var(--mint-soft))/40]">
         {!topFive || topFive.length === 0 ? (
           <p className="text-sm text-muted-foreground">Results will appear here once the agent finishes ranking.</p>

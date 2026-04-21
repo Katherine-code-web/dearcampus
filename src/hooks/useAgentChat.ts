@@ -94,6 +94,7 @@ export const useAgentChat = () => {
   const [isStreaming, setIsStreaming] = useState(false);
   const [requestCount, setRequestCount] = useState(0);
   const [topFive, setTopFive] = useState<TopFiveSchool[] | null>(null);
+  const originalTopFiveRef = useRef<TopFiveSchool[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -230,6 +231,7 @@ export const useAgentChat = () => {
                 ),
               }));
               if (evt.tool_name === "rank_and_recommend" && evt.result?.top_5) {
+                originalTopFiveRef.current = evt.result.top_5;
                 setTopFive(evt.result.top_5);
               }
             } else if (evt.type === "final") {
@@ -288,6 +290,8 @@ export const useAgentChat = () => {
     requestCount,
     maxRequests: MAX_REQUESTS,
     topFive,
+    setTopFive,
+    originalTopFive: originalTopFiveRef.current,
     error,
     sendMessage,
     pushAssistantTip,

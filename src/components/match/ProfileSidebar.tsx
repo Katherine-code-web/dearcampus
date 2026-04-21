@@ -32,6 +32,8 @@ import {
   composeProfileMessage,
   type Nationality,
 } from "@/context/ProfileContext";
+import StrategyMixer from "@/components/match/StrategyMixer";
+import { totalOf, TOTAL_SLOTS } from "@/lib/strategy";
 
 type Props = {
   onSendProfile: (message: string) => void;
@@ -65,6 +67,7 @@ const ProfileSidebar = ({ onSendProfile }: Props) => {
     setProfile((p) => ({ ...p, weights: { ...p.weights, [k]: v } }));
 
   const progressPct = Math.round((filledCount / totalCount) * 100);
+  const strategyBalanced = totalOf(profile.tierStrategy) === TOTAL_SLOTS;
 
   return (
     <div className="h-full flex flex-col bg-card">
@@ -268,15 +271,20 @@ const ProfileSidebar = ({ onSendProfile }: Props) => {
       </div>
 
       {/* Footer CTA */}
-      <div className="p-5 border-t border-border bg-card">
+      <div className="p-5 border-t border-border bg-card space-y-3">
+        <StrategyMixer
+          value={profile.tierStrategy}
+          onChange={(next) => setProfile((p) => ({ ...p, tierStrategy: next }))}
+        />
         <Button
           onClick={() => onSendProfile(composeProfileMessage(profile))}
-          className="w-full gradient-teal text-white font-semibold py-6 text-base shadow-glow hover:scale-[1.01] transition-transform"
+          disabled={!strategyBalanced}
+          className="w-full gradient-teal text-white font-semibold py-6 text-base shadow-glow hover:scale-[1.01] transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
         >
           🎯 Find My Top 5
         </Button>
-        <p className="text-xs text-muted-foreground text-center mt-3">
-          or describe yourself in the chat →
+        <p className="text-xs text-muted-foreground text-center">
+          {strategyBalanced ? "or describe yourself in the chat →" : "Balance your strategy to 5 schools first"}
         </p>
       </div>
     </div>
