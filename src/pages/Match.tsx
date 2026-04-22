@@ -165,11 +165,6 @@ const MatchInner = () => {
     }, 100);
   };
 
-  const [showResults, setShowResults] = useState(false);
-  const [profileSheetOpen, setProfileSheetOpen] = useState(false);
-  const [resultsSheetOpen, setResultsSheetOpen] = useState(false);
-  const [profileCollapsed, setProfileCollapsed] = useState(false);
-
   // Auto-open results panel when Top 5 arrives
   useEffect(() => {
     if (topFive && topFive.length > 0) {
