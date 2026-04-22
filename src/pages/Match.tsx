@@ -15,6 +15,10 @@ import { TIPS, pickTipFor } from "@/lib/foxTips";
 
 const MatchInner = () => {
   const { profile, setProfile, restoredFromStorage } = useProfile();
+  const [showResults, setShowResults] = useState(false);
+  const [profileSheetOpen, setProfileSheetOpen] = useState(false);
+  const [resultsSheetOpen, setResultsSheetOpen] = useState(false);
+  const [profileCollapsed, setProfileCollapsed] = useState(false);
   const {
     messages,
     isStreaming,
