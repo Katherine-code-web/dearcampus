@@ -97,7 +97,7 @@ function detectScope(seg: string): ActivityImpactScope {
   if (/\b(national|nationals)\b/i.test(seg)) return "national";
   if (/\b(state|regional|region)\b/i.test(seg)) return "state";
   if (/\b(city|county|local)\b/i.test(seg)) return "city";
-  if (/\b(school|class|club|campus)\b/i.test(seg)) return "school";
+  if (/\b(school[-\s]?wide|schoolwide|class|campus)\b/i.test(seg)) return "school";
   return "unknown";
 }
 

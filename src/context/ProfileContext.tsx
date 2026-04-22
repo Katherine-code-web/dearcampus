@@ -209,7 +209,10 @@ export const useProfile = () => {
   return ctx;
 };
 
-export const composeProfileMessage = (p: Profile): string => {
+export const composeProfileMessage = (
+  p: Profile,
+  extras?: { ecScore?: number; ecActivities?: number },
+): string => {
   const parts: string[] = [];
   parts.push(`I'm a student from ${p.nationality || "an unspecified country"}`);
   if (p.nationality === "United States" && p.homeState) {
@@ -219,7 +222,13 @@ export const composeProfileMessage = (p: Profile): string => {
   parts.push(`I'm interested in studying ${p.field || "an unspecified field"}`);
   parts.push(`My annual budget is around $${p.budget.toLocaleString()}`);
   if (p.extracurriculars.trim()) {
-    parts.push(`My extracurricular activities include: ${p.extracurriculars.trim()}`);
+    const ecSummary =
+      extras && typeof extras.ecScore === "number"
+        ? ` (Extracurricular Strength: ${extras.ecScore}/100${
+            extras.ecActivities ? `, ${extras.ecActivities} activities` : ""
+          })`
+        : "";
+    parts.push(`My extracurricular activities include: ${p.extracurriculars.trim()}${ecSummary}`);
   }
   const w = p.weights;
   parts.push(

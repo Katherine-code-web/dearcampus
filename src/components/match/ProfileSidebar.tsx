@@ -72,6 +72,7 @@ const satPercentile = (sat: number) => {
 const ProfileSidebar = ({ onSendProfile, onApplyStrategy, showApplyStrategy }: Props) => {
   const { profile, setProfile } = useProfile();
   const [fieldOpen, setFieldOpen] = useState(false);
+  const ec = useExtracurriculars(profile.extracurriculars, profile.field);
 
   const update = <K extends keyof typeof profile>(key: K, value: (typeof profile)[K]) =>
     setProfile((p) => ({ ...p, [key]: value }));
@@ -280,6 +281,16 @@ const ProfileSidebar = ({ onSendProfile, onApplyStrategy, showApplyStrategy }: P
           <p className="text-xs text-muted-foreground mt-2">
             Adding activities can boost your Admission Fit score (+5%).
           </p>
+          {(profile.extracurriculars.trim() || ec.loading) && (
+            <div className="mt-3">
+              <ExtracurricularPanel
+                activities={ec.activities}
+                breakdown={ec.breakdown}
+                loading={ec.loading}
+                source={ec.source}
+              />
+            </div>
+          )}
         </Field>
 
         {/* Priority Weights */}
@@ -331,7 +342,14 @@ const ProfileSidebar = ({ onSendProfile, onApplyStrategy, showApplyStrategy }: P
             <TooltipTrigger asChild>
               <span className="block">
                 <Button
-                  onClick={() => onSendProfile(composeProfileMessage(profile))}
+                  onClick={() =>
+                    onSendProfile(
+                      composeProfileMessage(profile, {
+                        ecScore: ec.breakdown.total,
+                        ecActivities: ec.activities.length,
+                      }),
+                    )
+                  }
                   disabled={buttonDisabled}
                   className="w-full gradient-teal text-white font-semibold py-6 text-base shadow-glow hover:scale-[1.01] transition-transform disabled:opacity-50 disabled:cursor-not-allowed"
                 >
