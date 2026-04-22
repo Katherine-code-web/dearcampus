@@ -1,4 +1,6 @@
 import { useMemo } from "react";
+import { Info } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useProfile } from "@/context/ProfileContext";
 import { calculate_leverage, leverageBand } from "@/lib/negotiator";
 import type { TopFiveSchool } from "@/hooks/useAgentChat";
@@ -28,13 +30,14 @@ const NegotiationLeveragePanel = ({ schools }: Props) => {
     return schools
       .map((school, i) => {
         const peerCosts = costs.filter((_, j) => j !== i);
+        const gpa75 = gpa75Of(school);
         const leverage = calculate_leverage({
           targetCost: school.estimated_annual_cost,
           peerCosts,
           userGpa: profile.gpa,
-          gpa75th: gpa75Of(school),
+          gpa75th: gpa75,
         });
-        return { school, leverage };
+        return { school, leverage, gpa75 };
       })
       .sort((a, b) => b.leverage.total - a.leverage.total);
   }, [schools, profile.gpa]);
@@ -44,7 +47,29 @@ const NegotiationLeveragePanel = ({ schools }: Props) => {
   return (
     <div className="rounded-2xl border-2 border-navy/10 bg-white p-4 shadow-bubbly">
       <div className="flex items-center justify-between mb-3">
-        <h3 className="font-display text-base text-navy">💼 Negotiation Leverage</h3>
+        <div className="flex items-center gap-1.5">
+          <h3 className="font-display text-base text-navy">💼 Negotiation Leverage</h3>
+          <TooltipProvider delayDuration={150}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="How leverage is calculated"
+                  className="text-muted-foreground hover:text-navy"
+                >
+                  <Info className="h-3.5 w-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="max-w-xs text-xs leading-snug">
+                Score (0–100) = Peer Pressure (max 35, cheapest peer vs. this school) +
+                Price Gap (max 45, distance from peer median) + Profile Strength (max 20,
+                continuous from your GPA vs. the school's 75th-percentile GPA).
+                When the school's 75th-percentile GPA is missing, the other two components
+                are proportionally rescaled to 100.
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
         <span className="text-[10px] uppercase tracking-wider font-extrabold text-muted-foreground">
           Ranked 0–100
         </span>
@@ -54,9 +79,10 @@ const NegotiationLeveragePanel = ({ schools }: Props) => {
       </p>
 
       <ul className="space-y-2.5">
-        {rows.map(({ school, leverage }) => {
+        {rows.map(({ school, leverage, gpa75 }) => {
           const band = leverageBand(leverage.total);
           const t = toneClasses[band.tone];
+          const profileInactive = gpa75 === undefined;
           return (
             <li
               key={school.school_name}
@@ -86,6 +112,16 @@ const NegotiationLeveragePanel = ({ schools }: Props) => {
                     : `${leverage.profile_strength}/20`}
                 </span>
               </div>
+              {profileInactive && (
+                <div className="mb-1.5 inline-flex items-center gap-1 text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-navy/10">
+                  ⚠️ Profile strength inactive (missing GPA 75th percentile)
+                </div>
+              )}
+              {leverage.fallbackApplied && (
+                <div className="mb-1.5 text-[10px] font-semibold text-muted-foreground italic">
+                  Fallback scaling: peer + price components rescaled to 100.
+                </div>
+              )}
               <ul className="text-[11px] text-foreground/75 leading-snug list-disc pl-4 space-y-0.5">
                 {leverage.rationale.map((r, i) => (
                   <li key={i}>{r}</li>
