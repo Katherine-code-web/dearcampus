@@ -20,6 +20,7 @@ import {
 } from "@/lib/schoolHelpers";
 import type { MajorSalary, TopFiveSchool } from "@/hooks/useAgentChat";
 import type { TierStrategy } from "@/lib/strategy";
+import GlobalTertiaryEnrollment from "@/components/match/GlobalTertiaryEnrollment";
 
 type Props = {
   topFive: TopFiveSchool[] | null;
@@ -610,6 +611,7 @@ const ResultsPanel = ({ topFive, strategy, field, onApplyStrategy, onClose, onNe
       )}
 
       <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[hsl(var(--mint-soft))/40]">
+        <GlobalTertiaryEnrollment />
         {!topFive || topFive.length === 0 ? (
           <p className="text-sm text-muted-foreground">Results will appear here once the agent finishes ranking.</p>
         ) : (
