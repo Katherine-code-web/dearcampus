@@ -10,11 +10,15 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Menu, Trophy, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useAgentChat, type TopFiveSchool } from "@/hooks/useAgentChat";
-import { rebucketByStrategy } from "@/lib/strategy";
+import { rebucketByStrategy, strategySummary, type TierStrategy } from "@/lib/strategy";
 import { TIPS, pickTipFor } from "@/lib/foxTips";
 
 const MatchInner = () => {
-  const { profile, restoredFromStorage } = useProfile();
+  const { profile, setProfile, restoredFromStorage } = useProfile();
+  const [showResults, setShowResults] = useState(false);
+  const [profileSheetOpen, setProfileSheetOpen] = useState(false);
+  const [resultsSheetOpen, setResultsSheetOpen] = useState(false);
+  const [profileCollapsed, setProfileCollapsed] = useState(false);
   const {
     messages,
     isStreaming,
@@ -79,6 +83,40 @@ const MatchInner = () => {
     );
   };
 
+  /** Recovery: relax to nearest feasible mix and re-rank the existing pool. */
+  const handleUseNearestMix = (mix: TierStrategy) => {
+    setProfile((p) => ({ ...p, tierStrategy: mix }));
+    const source = originalTopFive ?? topFive;
+    if (source) {
+      const next = rebucketByStrategy(source, mix);
+      setTopFive(next);
+    }
+    toast.success(`🎯 Relaxed to nearest feasible mix: ${strategySummary(mix)}`);
+  };
+
+  /** Recovery: open the strategy editor (mobile sheet or desktop sidebar). */
+  const handleEditStrategy = () => {
+    setProfileSheetOpen(true);
+    setProfileCollapsed(false);
+    setTimeout(() => {
+      document
+        .querySelector('[data-strategy-mixer], #strategy-mixer')
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 200);
+  };
+
+  /** Recovery: ask the agent to broaden filters and re-search. */
+  const handleBroadenPool = () => {
+    const t = profile.tierStrategy;
+    sendMessage(
+      `Please broaden my candidate pool so we can hit a ${t.safety}-${t.target}-${t.reach} mix: ` +
+        `consider more states (in-state and nearby), include more public universities, and loosen ` +
+        `selectivity filters. Then re-rank my Top 5.`,
+      profile,
+    );
+    toast.success("🦊 Broadening your search — re-ranking soon!");
+  };
+
   const handleReachTip = (school: TopFiveSchool, savings: number) => {
     const ap = Math.round((school.admission_probability ?? 0) * 100);
     const savingsText =
@@ -131,11 +169,6 @@ const MatchInner = () => {
     }, 100);
   };
 
-  const [showResults, setShowResults] = useState(false);
-  const [profileSheetOpen, setProfileSheetOpen] = useState(false);
-  const [resultsSheetOpen, setResultsSheetOpen] = useState(false);
-  const [profileCollapsed, setProfileCollapsed] = useState(false);
-
   // Auto-open results panel when Top 5 arrives
   useEffect(() => {
     if (topFive && topFive.length > 0) {
@@ -180,9 +213,13 @@ const MatchInner = () => {
             <SheetContent side="bottom" className="h-[85vh] p-0 overflow-hidden">
               <ResultsPanel
                 topFive={topFive}
+                candidatePool={originalTopFive}
                 strategy={profile.tierStrategy}
                 field={profile.field}
                 onApplyStrategy={handleApplyStrategy}
+                onUseNearestMix={handleUseNearestMix}
+                onEditStrategy={handleEditStrategy}
+                onBroadenPool={handleBroadenPool}
                 onClose={() => setResultsSheetOpen(false)}
                 onNewSearch={handleNewSearch}
                 onAskFollowUp={handleAskFollowUp}
@@ -263,9 +300,13 @@ const MatchInner = () => {
           <aside className="overflow-hidden">
             <ResultsPanel
               topFive={topFive}
+              candidatePool={originalTopFive}
               strategy={profile.tierStrategy}
               field={profile.field}
               onApplyStrategy={handleApplyStrategy}
+              onUseNearestMix={handleUseNearestMix}
+              onEditStrategy={handleEditStrategy}
+              onBroadenPool={handleBroadenPool}
               onClose={() => setShowResults(false)}
               onNewSearch={handleNewSearch}
               onAskFollowUp={handleAskFollowUp}

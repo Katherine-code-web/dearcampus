@@ -20,15 +20,25 @@ import {
 } from "@/lib/schoolHelpers";
 import type { MajorSalary, TopFiveSchool } from "@/hooks/useAgentChat";
 import type { TierStrategy } from "@/lib/strategy";
-import { validateTopFive } from "@/lib/strategy";
+import { explainTier, validateTopFive } from "@/lib/strategy";
 import GlobalTertiaryEnrollment from "@/components/match/GlobalTertiaryEnrollment";
 import NegotiationLeveragePanel from "@/components/match/NegotiationLeveragePanel";
+import FeasibilityBanner from "@/components/match/FeasibilityBanner";
 
 type Props = {
   topFive: TopFiveSchool[] | null;
+  /** The full candidate pool the agent ranked from. Optional but enables a
+   *  more accurate feasibility check than using the rendered top 5 alone. */
+  candidatePool?: TopFiveSchool[] | null;
   strategy?: TierStrategy;
   field?: string;
   onApplyStrategy?: () => void;
+  /** Recovery: apply a relaxed but feasible mix and re-rank. */
+  onUseNearestMix?: (mix: TierStrategy) => void;
+  /** Recovery: open the strategy editor (profile sheet on mobile). */
+  onEditStrategy?: () => void;
+  /** Recovery: ask the agent to broaden filters and search again. */
+  onBroadenPool?: () => void;
   onClose: () => void;
   onNewSearch?: () => void;
   onAskFollowUp?: () => void;
@@ -425,6 +435,23 @@ const SchoolCard = ({
         </a>
       </div>
 
+      {(() => {
+        const exp = explainTier(school);
+        return (
+          <div className="mt-3 rounded-2xl border border-navy/10 bg-[hsl(var(--mint-soft))/40] p-2.5">
+            <div className="text-[11px] font-extrabold text-navy flex items-center gap-1">
+              <span>🧭 Why {exp.category}?</span>
+            </div>
+            <div className="text-[11px] text-foreground/80 italic mt-0.5">{exp.summary}</div>
+            <ul className="mt-1 text-[10.5px] text-foreground/75 list-disc pl-4 space-y-0.5">
+              {exp.factors.map((f, i) => (
+                <li key={i}>{f}</li>
+              ))}
+            </ul>
+          </div>
+        );
+      })()}
+
       {school.why_recommended && (
         <p className="mt-3 text-xs text-foreground/80 leading-relaxed border-t-2 border-dashed border-navy/10 pt-3">
           <span className="font-extrabold text-coral">🦊 Why this one: </span>
@@ -575,7 +602,20 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
   );
 };
 
-const ResultsPanel = ({ topFive, strategy, field, onApplyStrategy, onClose, onNewSearch, onAskFollowUp, onReachTip }: Props) => {
+const ResultsPanel = ({
+  topFive,
+  candidatePool,
+  strategy,
+  field,
+  onApplyStrategy,
+  onUseNearestMix,
+  onEditStrategy,
+  onBroadenPool,
+  onClose,
+  onNewSearch,
+  onAskFollowUp,
+  onReachTip,
+}: Props) => {
   const [compareOpen, setCompareOpen] = useState(false);
 
   // Single source of truth for tier counts + validation.
@@ -635,20 +675,14 @@ const ResultsPanel = ({ topFive, strategy, field, onApplyStrategy, onClose, onNe
             )}
           </div>
           {strategy && !validation.ok && (
-            <div className="text-[11px] font-semibold text-coral bg-coral/10 border border-coral/30 rounded-lg px-2 py-1.5 leading-snug">
-              ⚠️ Couldn't hit your exact {strategy.safety}-{strategy.target}-{strategy.reach} mix.
-              {validation.reasons[0] ? ` ${validation.reasons[0]}` : ""} Showing the closest available
-              schools, sorted by score.
-              {onApplyStrategy && (
-                <button
-                  type="button"
-                  onClick={onApplyStrategy}
-                  className="ml-1 underline font-extrabold"
-                >
-                  Re-apply
-                </button>
-              )}
-            </div>
+            <FeasibilityBanner
+              topFive={topFive}
+              candidatePool={candidatePool}
+              requested={strategy}
+              onUseNearest={(mix) => onUseNearestMix?.(mix)}
+              onEditStrategy={() => onEditStrategy?.()}
+              onBroadenPool={() => onBroadenPool?.()}
+            />
           )}
         </div>
       )}
