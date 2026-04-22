@@ -415,8 +415,20 @@ export const useAgentChat = () => {
     setMessages([]);
     setRequestCount(0);
     setTopFive(null);
+    setFinalMatch(null);
     originalTopFiveRef.current = null;
     setError(null);
+  }, []);
+
+  /** Re-run the canonical pipeline against the existing pool with a new mix. */
+  const reapplyStrategy = useCallback((nextStrategy: TierStrategy) => {
+    const pool = originalTopFiveRef.current;
+    if (!pool) return null;
+    const result = buildFinalMatchResult(pool, nextStrategy);
+    setFinalMatch(result);
+    setTopFive(result.finalTop5);
+    saveSchools(result.finalTop5);
+    return result;
   }, []);
 
   return {
@@ -424,14 +436,18 @@ export const useAgentChat = () => {
     isStreaming,
     requestCount,
     maxRequests: MAX_REQUESTS,
+    /** @deprecated UI components should read from `finalMatch.finalTop5`. */
     topFive,
     setTopFive,
+    /** Canonical Single-Source-of-Truth result (preferred). */
+    finalMatch,
     originalTopFive: originalTopFiveRef.current,
     error,
     sendMessage,
     pushAssistantTip,
     pushTip,
     resetSearch,
+    reapplyStrategy,
     restoredFromStorage,
   };
 };
