@@ -208,32 +208,51 @@ const MatchInner = () => {
           </SheetContent>
         </Sheet>
 
-        {topFive && topFive.length > 0 && (
-          <Sheet open={resultsSheetOpen} onOpenChange={setResultsSheetOpen}>
+        <div className="flex items-center gap-2">
+          <Sheet open={auditSheetOpen} onOpenChange={setAuditSheetOpen}>
             <SheetTrigger asChild>
-              <Button size="sm" className="gradient-teal text-white">
-                <Trophy className="h-4 w-4 mr-2" /> Top 5
+              <Button variant="outline" size="sm">
+                <Sparkles className="h-4 w-4 mr-1.5" /> Audit
               </Button>
             </SheetTrigger>
             <SheetContent side="bottom" className="h-[85vh] p-0 overflow-hidden">
-              <ResultsPanel
+              <AuditPanel
                 topFive={topFive}
-                candidatePool={originalTopFive}
-                finalMatch={finalMatch}
-                strategy={profile.tierStrategy}
-                field={profile.field}
-                onApplyStrategy={handleApplyStrategy}
-                onUseNearestMix={handleUseNearestMix}
-                onEditStrategy={handleEditStrategy}
-                onBroadenPool={handleBroadenPool}
-                onClose={() => setResultsSheetOpen(false)}
-                onNewSearch={handleNewSearch}
-                onAskFollowUp={handleAskFollowUp}
-                onReachTip={handleReachTip}
+                onFocusProfile={() => {
+                  setAuditSheetOpen(false);
+                  setProfileSheetOpen(true);
+                }}
               />
             </SheetContent>
           </Sheet>
-        )}
+
+          {topFive && topFive.length > 0 && (
+            <Sheet open={resultsSheetOpen} onOpenChange={setResultsSheetOpen}>
+              <SheetTrigger asChild>
+                <Button size="sm" className="gradient-teal text-white">
+                  <Trophy className="h-4 w-4 mr-2" /> Top 5
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="bottom" className="h-[85vh] p-0 overflow-hidden">
+                <ResultsPanel
+                  topFive={topFive}
+                  candidatePool={originalTopFive}
+                  finalMatch={finalMatch}
+                  strategy={profile.tierStrategy}
+                  field={profile.field}
+                  onApplyStrategy={handleApplyStrategy}
+                  onUseNearestMix={handleUseNearestMix}
+                  onEditStrategy={handleEditStrategy}
+                  onBroadenPool={handleBroadenPool}
+                  onClose={() => setResultsSheetOpen(false)}
+                  onNewSearch={handleNewSearch}
+                  onAskFollowUp={handleAskFollowUp}
+                  onReachTip={handleReachTip}
+                />
+              </SheetContent>
+            </Sheet>
+          )}
+        </div>
       </div>
 
       {/* Desktop 3-panel grid */}
