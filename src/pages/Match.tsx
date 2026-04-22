@@ -213,9 +213,13 @@ const MatchInner = () => {
             <SheetContent side="bottom" className="h-[85vh] p-0 overflow-hidden">
               <ResultsPanel
                 topFive={topFive}
+                candidatePool={originalTopFive}
                 strategy={profile.tierStrategy}
                 field={profile.field}
                 onApplyStrategy={handleApplyStrategy}
+                onUseNearestMix={handleUseNearestMix}
+                onEditStrategy={handleEditStrategy}
+                onBroadenPool={handleBroadenPool}
                 onClose={() => setResultsSheetOpen(false)}
                 onNewSearch={handleNewSearch}
                 onAskFollowUp={handleAskFollowUp}
