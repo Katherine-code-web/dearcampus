@@ -301,7 +301,7 @@ const SchoolCard = ({
             <p className="text-xs text-muted-foreground font-semibold">📍 {location}</p>
           )}
         </div>
-        <CategoryStamp cat={school.admission_category} />
+        <CategoryStamp cat={school.admission_category} school={school} />
       </div>
 
       <div className="mt-3 mb-3">
@@ -552,7 +552,7 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
 
   const renderCell = (rowKey: string, s: TopFiveSchool, i: number) => {
     switch (rowKey) {
-      case "category": return <CategoryStamp cat={s.admission_category} />;
+      case "category": return <CategoryStamp cat={s.admission_category} school={s} />;
       case "score":
         return (
           <span className="font-extrabold" style={{ color: "hsl(var(--coral))" }}>
