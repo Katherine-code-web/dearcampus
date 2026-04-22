@@ -79,6 +79,40 @@ const MatchInner = () => {
     );
   };
 
+  /** Recovery: relax to nearest feasible mix and re-rank the existing pool. */
+  const handleUseNearestMix = (mix: TierStrategy) => {
+    setProfile((p) => ({ ...p, tierStrategy: mix }));
+    const source = originalTopFive ?? topFive;
+    if (source) {
+      const next = rebucketByStrategy(source, mix);
+      setTopFive(next);
+    }
+    toast.success(`🎯 Relaxed to nearest feasible mix: ${strategySummary(mix)}`);
+  };
+
+  /** Recovery: open the strategy editor (mobile sheet or desktop sidebar). */
+  const handleEditStrategy = () => {
+    setProfileSheetOpen(true);
+    setProfileCollapsed(false);
+    setTimeout(() => {
+      document
+        .querySelector('[data-strategy-mixer], #strategy-mixer')
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 200);
+  };
+
+  /** Recovery: ask the agent to broaden filters and re-search. */
+  const handleBroadenPool = () => {
+    const t = profile.tierStrategy;
+    sendMessage(
+      `Please broaden my candidate pool so we can hit a ${t.safety}-${t.target}-${t.reach} mix: ` +
+        `consider more states (in-state and nearby), include more public universities, and loosen ` +
+        `selectivity filters. Then re-rank my Top 5.`,
+      profile,
+    );
+    toast.success("🦊 Broadening your search — re-ranking soon!");
+  };
+
   const handleReachTip = (school: TopFiveSchool, savings: number) => {
     const ap = Math.round((school.admission_probability ?? 0) * 100);
     const savingsText =
