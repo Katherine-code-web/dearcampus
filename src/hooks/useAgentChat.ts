@@ -432,21 +432,27 @@ export const useAgentChat = () => {
 
   /** Re-run the canonical pipeline against the existing pool with a new mix. */
   const reapplyStrategy = useCallback(
-    (nextStrategy: TierStrategy) => {
+    (nextStrategy: TierStrategy, profile?: Profile) => {
       const pool = originalTopFiveRef.current;
       if (!pool) return null;
-      const result = buildFinalMatchResult(pool, nextStrategy, {
-        nationality: profile.nationality,
-        sat: profile.sat,
-        gpa: profile.gpa,
-        field: profile.field,
-      });
+      const result = buildFinalMatchResult(
+        pool,
+        nextStrategy,
+        profile
+          ? {
+              nationality: profile.nationality,
+              sat: profile.sat,
+              gpa: profile.gpa,
+              field: profile.field,
+            }
+          : undefined,
+      );
       setFinalMatch(result);
       setTopFive(result.finalTop5);
       saveSchools(result.finalTop5);
       return result;
     },
-    [profile.nationality, profile.sat, profile.gpa, profile.field],
+    [],
   );
 
   return {
