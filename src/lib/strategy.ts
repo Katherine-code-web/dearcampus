@@ -212,3 +212,183 @@ export function validateTopFive<
 
   return { ok: reasons.length === 0, reasons, counts };
 }
+
+// ─────────────────────────────────────────────────────────────────────
+// Feasibility pre-check + auto-recovery helpers
+// ─────────────────────────────────────────────────────────────────────
+
+export type TierSupply = { safety: number; target: number; reach: number; total: number };
+
+export type FeasibilityResult = {
+  feasible: boolean;
+  supply: TierSupply;
+  requested: TierStrategy;
+  /** Per-tier shortfall (requested - available, clamped at 0). */
+  shortfall: TierStrategy;
+  /** Human-readable blockers for the warning banner. */
+  reasons: string[];
+  /** Closest feasible mix (sums to 5 when supply.total >= 5, else < 5). */
+  nearestFeasible: TierStrategy;
+};
+
+/** Count available schools per tier from the candidate pool. */
+export function countSupply<T extends { admission_category?: string }>(pool: T[]): TierSupply {
+  const supply: TierSupply = { safety: 0, target: 0, reach: 0, total: 0 };
+  for (const s of pool ?? []) {
+    if (s.admission_category === "Safety") supply.safety++;
+    else if (s.admission_category === "Target") supply.target++;
+    else if (s.admission_category === "Reach") supply.reach++;
+  }
+  supply.total = supply.safety + supply.target + supply.reach;
+  return supply;
+}
+
+/**
+ * Greedy "nearest feasible" mix: take min(requested, available) per tier, then
+ * fill any remaining slots from whichever tier still has supply, in priority
+ * order target → reach → safety (tilts toward realistic dreams).
+ */
+export function nearestFeasibleMix(requested: TierStrategy, supply: TierSupply): TierStrategy {
+  const mix: TierStrategy = {
+    safety: Math.min(requested.safety, supply.safety),
+    target: Math.min(requested.target, supply.target),
+    reach: Math.min(requested.reach, supply.reach),
+  };
+  const remainingSupply = {
+    safety: supply.safety - mix.safety,
+    target: supply.target - mix.target,
+    reach: supply.reach - mix.reach,
+  };
+  const fillOrder: (keyof TierStrategy)[] = ["target", "reach", "safety"];
+  while (totalOf(mix) < TOTAL_SLOTS) {
+    let progressed = false;
+    for (const k of fillOrder) {
+      if (remainingSupply[k] > 0 && totalOf(mix) < TOTAL_SLOTS) {
+        mix[k]++;
+        remainingSupply[k]--;
+        progressed = true;
+        break;
+      }
+    }
+    if (!progressed) break; // pool exhausted
+  }
+  return mix;
+}
+
+/**
+ * Run feasibility pre-check against the candidate pool BEFORE final ranking.
+ * Returns shortfalls, blockers, and the nearest feasible mix to suggest.
+ */
+export function checkFeasibility<T extends { admission_category?: string }>(
+  pool: T[],
+  requested: TierStrategy,
+): FeasibilityResult {
+  const supply = countSupply(pool);
+  const shortfall: TierStrategy = {
+    safety: Math.max(0, requested.safety - supply.safety),
+    target: Math.max(0, requested.target - supply.target),
+    reach: Math.max(0, requested.reach - supply.reach),
+  };
+  const feasible =
+    shortfall.safety === 0 && shortfall.target === 0 && shortfall.reach === 0 && supply.total >= TOTAL_SLOTS;
+
+  const reasons: string[] = [];
+  const labels: Record<keyof TierStrategy, string> = {
+    safety: "Safety",
+    target: "Target",
+    reach: "Reach",
+  };
+  (Object.keys(shortfall) as (keyof TierStrategy)[]).forEach((k) => {
+    if (shortfall[k] > 0) {
+      reasons.push(
+        `Need ${requested[k]} ${labels[k]} school${requested[k] > 1 ? "s" : ""} but only ${supply[k]} match your filters.`,
+      );
+    }
+  });
+  if (supply.total < TOTAL_SLOTS) {
+    reasons.push(`Only ${supply.total} candidate schools after filtering — need at least ${TOTAL_SLOTS}.`);
+  }
+
+  return {
+    feasible,
+    supply,
+    requested,
+    shortfall,
+    reasons,
+    nearestFeasible: nearestFeasibleMix(requested, supply),
+  };
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Per-school tier explainability
+// ─────────────────────────────────────────────────────────────────────
+
+export type TierExplanation = {
+  category: "Safety" | "Target" | "Reach" | "Unknown";
+  /** Short one-liner shown on the school card. */
+  summary: string;
+  /** Bullet reasons (admission rate, profile fit, score fit). */
+  factors: string[];
+};
+
+export function explainTier<
+  T extends { admission_category?: string; admission_probability?: number; score?: number; school_name?: string },
+>(school: T): TierExplanation {
+  const cat = (school.admission_category ?? "Unknown") as TierExplanation["category"];
+  const ap = school.admission_probability;
+  const score = school.score;
+  const factors: string[] = [];
+
+  if (typeof ap === "number") {
+    const pct = Math.round(ap * 100);
+    if (cat === "Safety") factors.push(`High admission probability (~${pct}%) given your profile.`);
+    else if (cat === "Target") factors.push(`Competitive but realistic admit chance (~${pct}%).`);
+    else if (cat === "Reach") factors.push(`Selective — admit chance estimated at ~${pct}%.`);
+    else factors.push(`Estimated admit chance ~${pct}%.`);
+  } else {
+    factors.push("Admission rate unavailable — tier inferred from selectivity tier.");
+  }
+
+  if (typeof score === "number") {
+    factors.push(`Overall fit score ${score.toFixed(1)}/10 (academics, cost, outcomes).`);
+  }
+
+  if (cat === "Reach") factors.push("Profile sits below the school's typical 75th-percentile applicant.");
+  else if (cat === "Safety") factors.push("Profile sits at or above the school's typical median applicant.");
+  else if (cat === "Target") factors.push("Profile aligns with the school's typical admitted applicant range.");
+
+  const summary =
+    cat === "Safety"
+      ? "Strong odds — this is a confident-bet school."
+      : cat === "Target"
+        ? "On the bubble — realistic match for your profile."
+        : cat === "Reach"
+          ? "Stretch goal — possible but selective for your profile."
+          : "Tier could not be confidently determined.";
+
+  return { category: cat, summary, factors };
+}
+
+/**
+ * Suggest concrete actions to expand a candidate pool when a tier is empty.
+ * Used by the "Why no Safety?" panel.
+ */
+export function expansionSuggestions(missing: keyof TierStrategy): string[] {
+  if (missing === "safety") {
+    return [
+      "Broaden state list (add more in-state or nearby states).",
+      "Allow public universities and regional state schools.",
+      "Lower minimum selectivity threshold to include open-admission schools.",
+    ];
+  }
+  if (missing === "target") {
+    return [
+      "Widen the GPA / test-score band by ±0.3 GPA or ±50 SAT.",
+      "Include schools just outside your preferred region.",
+    ];
+  }
+  return [
+    "Add more selective / top-ranked schools to your list.",
+    "Allow international or out-of-region top universities.",
+  ];
+}
