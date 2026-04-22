@@ -41,6 +41,8 @@ import {
 } from "@/context/ProfileContext";
 import StrategyMixer from "@/components/match/StrategyMixer";
 import ProfileStrengthPanel from "@/components/match/ProfileStrengthPanel";
+import ExtracurricularPanel from "@/components/match/ExtracurricularPanel";
+import { useExtracurriculars } from "@/hooks/useExtracurriculars";
 import { totalOf, TOTAL_SLOTS } from "@/lib/strategy";
 import { computeStrength, gateState } from "@/lib/profileStrength";
 
