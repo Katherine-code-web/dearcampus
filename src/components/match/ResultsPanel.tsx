@@ -578,37 +578,78 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
 const ResultsPanel = ({ topFive, strategy, field, onApplyStrategy, onClose, onNewSearch, onAskFollowUp, onReachTip }: Props) => {
   const [compareOpen, setCompareOpen] = useState(false);
 
-  // Actual tier counts in the current results
-  const counts = (topFive ?? []).reduce(
-    (acc, s) => {
-      const c = s.admission_category;
-      if (c === "Safety") acc.safety++;
-      else if (c === "Target") acc.target++;
-      else if (c === "Reach") acc.reach++;
-      return acc;
-    },
-    { safety: 0, target: 0, reach: 0 },
-  );
-  const matchesStrategy = strategy
-    ? counts.safety === strategy.safety && counts.target === strategy.target && counts.reach === strategy.reach
-    : true;
+  // Single source of truth for tier counts + validation.
+  const validation = topFive && strategy
+    ? validateTopFive(topFive, strategy)
+    : { ok: true, reasons: [] as string[], counts: { safety: 0, target: 0, reach: 0 } };
+  const counts = topFive
+    ? topFive.reduce(
+        (acc, s) => {
+          const c = s.admission_category;
+          if (c === "Safety") acc.safety++;
+          else if (c === "Target") acc.target++;
+          else if (c === "Reach") acc.reach++;
+          return acc;
+        },
+        { safety: 0, target: 0, reach: 0 },
+      )
+    : { safety: 0, target: 0, reach: 0 };
 
   return (
     <div className="h-full flex flex-col bg-white border-l-2 border-navy/10 animate-fade-in">
       <div className="p-5 flex items-center justify-between bg-[hsl(var(--mint-bg))]">
-        <h2 className="font-display text-xl text-white">🎓 Your Perfect 5 Matches</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="font-display text-xl text-white">🎓 Your Perfect 5 Matches</h2>
+          <TooltipProvider delayDuration={150}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label="Data freshness and assumptions"
+                  className="text-white/80 hover:text-white"
+                >
+                  <Info className="h-4 w-4" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="max-w-xs text-xs leading-snug">
+                Admissions, cost & earnings reflect the most recent IPEDS / College Scorecard release.
+                Leverage scores combine peer pricing, price gap vs. peer median, and your GPA fit
+                (when the school's 75th-percentile GPA is available).
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
         <Button variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/20 rounded-full">
           <X className="h-5 w-5" />
         </Button>
       </div>
 
       {topFive && topFive.length > 0 && (
-        <div className="flex items-center gap-2 px-4 py-2 bg-[hsl(var(--mint-soft))] border-b border-navy/10">
+        <div className="px-4 py-2 bg-[hsl(var(--mint-soft))] border-b border-navy/10 space-y-1.5">
           <div className="flex items-center gap-1.5 text-[11px] font-extrabold">
             <span className="px-2 py-0.5 rounded-full" style={{ background: "hsl(var(--mint-bg) / 0.18)", color: "hsl(168 60% 28%)" }}>🛡️ {counts.safety}</span>
             <span className="px-2 py-0.5 rounded-full" style={{ background: "hsl(var(--gold) / 0.22)", color: "hsl(36 90% 32%)" }}>🎯 {counts.target}</span>
             <span className="px-2 py-0.5 rounded-full" style={{ background: "hsl(var(--coral) / 0.18)", color: "hsl(var(--coral))" }}>🚀 {counts.reach}</span>
+            {strategy && validation.ok && (
+              <span className="text-[10px] font-bold text-mint-bg ml-1">✅ matches your strategy</span>
+            )}
           </div>
+          {strategy && !validation.ok && (
+            <div className="text-[11px] font-semibold text-coral bg-coral/10 border border-coral/30 rounded-lg px-2 py-1.5 leading-snug">
+              ⚠️ Couldn't hit your exact {strategy.safety}-{strategy.target}-{strategy.reach} mix.
+              {validation.reasons[0] ? ` ${validation.reasons[0]}` : ""} Showing the closest available
+              schools, sorted by score.
+              {onApplyStrategy && (
+                <button
+                  type="button"
+                  onClick={onApplyStrategy}
+                  className="ml-1 underline font-extrabold"
+                >
+                  Re-apply
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
 
