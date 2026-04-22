@@ -214,6 +214,76 @@ export function validateTopFive<
 }
 
 // ─────────────────────────────────────────────────────────────────────
+// Deterministic exact-quota selector (hard constraint at the data layer)
+// ─────────────────────────────────────────────────────────────────────
+
+export type SelectTopFiveResult<T> = {
+  /** Final picks, ordered Safety → Target → Reach (score-desc within tier). */
+  picked: T[];
+  /** Per-tier shortfall = requested − available (clamped at 0). */
+  shortfall: TierStrategy;
+  /** True iff every requested quota was filled exactly from its own tier. */
+  exact: boolean;
+  /** True iff `picked.length === TOTAL_SLOTS` and there are no duplicate IDs. */
+  complete: boolean;
+};
+
+/**
+ * Deterministic selector. Given a candidate pool and a requested mix:
+ *   1. de-duplicate by school identity (unitid → school_name)
+ *   2. group by tier (Safety / Target / Reach)
+ *   3. sort each tier by `score` desc
+ *   4. pick exactly `requested[tier]` from each tier
+ *   5. report shortfalls — DO NOT silently backfill from other tiers.
+ *
+ * Callers decide what to do with shortfalls (warn user, broaden pool, fall
+ * back to nearest feasible mix, etc.). This keeps the data layer honest.
+ */
+export function selectTopFive<
+  T extends { admission_category?: string; score?: number; school_name?: string; unitid?: number },
+>(pool: T[], requested: TierStrategy): SelectTopFiveResult<T> {
+  // 1. dedupe
+  const seen = new Set<string>();
+  const unique: T[] = [];
+  for (const s of pool ?? []) {
+    const key = s.unitid != null ? `id:${s.unitid}` : `name:${s.school_name ?? ""}`;
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(s);
+  }
+
+  // 2-3. bucket + sort
+  const buckets: Record<keyof TierStrategy, T[]> = { safety: [], target: [], reach: [] };
+  for (const s of unique) {
+    const cat = s.admission_category;
+    if (cat === "Safety") buckets.safety.push(s);
+    else if (cat === "Target") buckets.target.push(s);
+    else if (cat === "Reach") buckets.reach.push(s);
+  }
+  (Object.keys(buckets) as (keyof TierStrategy)[]).forEach((k) =>
+    buckets[k].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)),
+  );
+
+  // 4. exact-quota pick
+  const picked: T[] = [
+    ...buckets.safety.slice(0, requested.safety),
+    ...buckets.target.slice(0, requested.target),
+    ...buckets.reach.slice(0, requested.reach),
+  ];
+
+  // 5. shortfall report
+  const shortfall: TierStrategy = {
+    safety: Math.max(0, requested.safety - buckets.safety.length),
+    target: Math.max(0, requested.target - buckets.target.length),
+    reach: Math.max(0, requested.reach - buckets.reach.length),
+  };
+  const exact = shortfall.safety === 0 && shortfall.target === 0 && shortfall.reach === 0;
+  const complete = picked.length === TOTAL_SLOTS;
+
+  return { picked, shortfall, exact, complete };
+}
+
+// ─────────────────────────────────────────────────────────────────────
 // Feasibility pre-check + auto-recovery helpers
 // ─────────────────────────────────────────────────────────────────────
 
