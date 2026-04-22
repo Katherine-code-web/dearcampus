@@ -62,7 +62,7 @@ const AuditPanel = ({ topFive, onFocusProfile }: Props) => {
         city: s.city,
         tier:
           s.admission_probability !== undefined
-            ? tierFromRatio(s.admission_probability)
+            ? String(tierFromRatio(s.admission_probability))
             : undefined,
         estimated_annual_cost: s.estimated_annual_cost,
         median_earnings_10yr: s.median_earnings_10yr,
