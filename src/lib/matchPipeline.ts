@@ -25,6 +25,11 @@ import {
   type TierStrategy,
   type TierSupply,
 } from "./strategy";
+import {
+  classifySchoolTier,
+  type ClassifierProfile,
+  type TierBreakdown,
+} from "./tierClassifier";
 
 /** The minimal shape every school in the pool must satisfy to be ranked. */
 export type MatchSchool = {
