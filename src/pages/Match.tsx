@@ -260,14 +260,107 @@ const MatchInner = () => {
         className="flex-1 hidden md:grid overflow-hidden pt-16"
         style={{
           gridTemplateColumns: profileCollapsed
-            ? showResults
-              ? "48px 1fr 380px"
-              : "48px 1fr"
-            : showResults
-              ? "300px 1fr 380px"
-              : "300px 1fr",
+            ? "48px 1fr 380px"
+            : "300px 1fr 380px",
         }}
       >
+        {profileCollapsed ? (
+          <aside className="border-r border-border bg-card flex flex-col items-center py-4 gap-3 shadow-card">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setProfileCollapsed(false)}
+              title="Expand profile"
+              aria-label="Expand profile"
+            >
+              <PanelLeftOpen className="h-5 w-5" />
+            </Button>
+            <span
+              className="text-xs font-semibold text-muted-foreground tracking-wider"
+              style={{ writingMode: "vertical-rl" }}
+            >
+              📋 Profile
+            </span>
+          </aside>
+        ) : (
+          <aside className="border-r border-border overflow-hidden shadow-card relative">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setProfileCollapsed(true)}
+              className="absolute top-3 right-2 z-10 h-7 w-7"
+              title="Collapse profile"
+              aria-label="Collapse profile"
+            >
+              <PanelLeftClose className="h-4 w-4" />
+            </Button>
+            <ProfileSidebar
+              onSendProfile={(msg) => {
+                handleSend(msg);
+                setProfileCollapsed(true);
+              }}
+              onApplyStrategy={handleApplyStrategy}
+              showApplyStrategy={!!(topFive && topFive.length > 0)}
+            />
+          </aside>
+        )}
+        <section className="overflow-hidden">
+          <ChatPanel
+            messages={messages}
+            isStreaming={isStreaming}
+            requestCount={requestCount}
+            maxRequests={maxRequests}
+            error={error}
+            onSend={handleSend}
+            onQuickReply={handleQuickReply}
+            onNewSearch={handleNewSearch}
+            onClearChat={handleClearChat}
+          />
+        </section>
+        <aside className="overflow-hidden border-l border-border bg-card">
+          <Tabs
+            value={rightTab}
+            onValueChange={(v) => setRightTab(v as "results" | "audit")}
+            className="h-full flex flex-col"
+          >
+            <TabsList className="grid grid-cols-2 mx-3 mt-3">
+              <TabsTrigger value="results" disabled={!showResults}>
+                <Trophy className="h-4 w-4 mr-1.5" /> Top 5
+              </TabsTrigger>
+              <TabsTrigger value="audit">
+                <Sparkles className="h-4 w-4 mr-1.5" /> AI Audit
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="results" className="flex-1 overflow-hidden mt-2 data-[state=inactive]:hidden">
+              {showResults ? (
+                <ResultsPanel
+                  topFive={topFive}
+                  candidatePool={originalTopFive}
+                  finalMatch={finalMatch}
+                  strategy={profile.tierStrategy}
+                  field={profile.field}
+                  onApplyStrategy={handleApplyStrategy}
+                  onUseNearestMix={handleUseNearestMix}
+                  onEditStrategy={handleEditStrategy}
+                  onBroadenPool={handleBroadenPool}
+                  onClose={() => setShowResults(false)}
+                  onNewSearch={handleNewSearch}
+                  onAskFollowUp={handleAskFollowUp}
+                  onReachTip={handleReachTip}
+                />
+              ) : (
+                <div className="p-6 text-sm text-muted-foreground">
+                  Generate your Top 5 to see results here.
+                </div>
+              )}
+            </TabsContent>
+            <TabsContent value="audit" className="flex-1 overflow-hidden mt-2 data-[state=inactive]:hidden">
+              <AuditPanel topFive={topFive} />
+            </TabsContent>
+          </Tabs>
+        </aside>
+      </div>
+
         {profileCollapsed ? (
           <aside className="border-r border-border bg-card flex flex-col items-center py-4 gap-3 shadow-card">
             <Button
