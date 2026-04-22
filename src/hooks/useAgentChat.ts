@@ -431,15 +431,23 @@ export const useAgentChat = () => {
   }, []);
 
   /** Re-run the canonical pipeline against the existing pool with a new mix. */
-  const reapplyStrategy = useCallback((nextStrategy: TierStrategy) => {
-    const pool = originalTopFiveRef.current;
-    if (!pool) return null;
-    const result = buildFinalMatchResult(pool, nextStrategy);
-    setFinalMatch(result);
-    setTopFive(result.finalTop5);
-    saveSchools(result.finalTop5);
-    return result;
-  }, []);
+  const reapplyStrategy = useCallback(
+    (nextStrategy: TierStrategy) => {
+      const pool = originalTopFiveRef.current;
+      if (!pool) return null;
+      const result = buildFinalMatchResult(pool, nextStrategy, {
+        nationality: profile.nationality,
+        sat: profile.sat,
+        gpa: profile.gpa,
+        field: profile.field,
+      });
+      setFinalMatch(result);
+      setTopFive(result.finalTop5);
+      saveSchools(result.finalTop5);
+      return result;
+    },
+    [profile.nationality, profile.sat, profile.gpa, profile.field],
+  );
 
   return {
     messages,
