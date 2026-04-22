@@ -523,32 +523,86 @@ function checkFinancialAid(input: any) {
   };
 }
 
-function analyzeAdmissionChance(input: any) {
-  const base = input.admission_rate ?? 0.5;
-  const satGap = (input.school_sat_avg ?? 1200) - (input.student_sat ?? 1200);
-  let factor = 1.0;
-  if (input.student_sat >= (input.school_sat_avg ?? 0)) factor *= 1.5;
-  else if (satGap <= 100) factor *= 1.0;
-  else factor *= 0.5;
+// ---- Tier classification (mirrors src/lib/tierClassifier.ts) ----
+const TIER_CFG = {
+  intlPenalty: 0.75,
+  selectiveMajorPenalty: 0.85,
+  safetyCutoff: 0.55,
+  targetCutoff: 0.3,
+  eliteAdmitMax: 0.2,
+};
+const SELECTIVE_MAJORS = new Set([
+  "Computer Science & IT",
+  "Engineering",
+  "Business/Management & MBA",
+]);
 
-  const gpa = input.student_gpa ?? 0;
-  if (gpa >= 3.9) factor *= 1.2;
-  else if (gpa >= 3.5) factor *= 1.05;
-  else if (gpa >= 3.0) factor *= 0.9;
-  else factor *= 0.7;
+function profileFitFromGpaSat(gpa: number, sat: number, schoolSat: number): number {
+  const satDelta = sat - schoolSat;
+  let satFit = 0.5;
+  if (satDelta >= 100) satFit = 1.0;
+  else if (satDelta >= 0) satFit = 0.85;
+  else if (satDelta >= -50) satFit = 0.65;
+  else if (satDelta >= -100) satFit = 0.45;
+  else if (satDelta >= -150) satFit = 0.3;
+  else satFit = 0.15;
 
-  const probability = Math.min(base * factor, 0.95);
+  let gpaFit = 0.5;
+  if (gpa >= 3.95) gpaFit = 1.0;
+  else if (gpa >= 3.8) gpaFit = 0.9;
+  else if (gpa >= 3.6) gpaFit = 0.75;
+  else if (gpa >= 3.4) gpaFit = 0.6;
+  else if (gpa >= 3.0) gpaFit = 0.45;
+  else if (gpa >= 2.7) gpaFit = 0.3;
+  else gpaFit = 0.15;
+
+  return (satFit + gpaFit) / 2;
+}
+
+function classifyTier(input: any) {
+  const baseAdmit = Number.isFinite(input.admission_rate) ? input.admission_rate : 0.5;
+  const isIntl = input.nationality && input.nationality !== "United States";
+  const isSelectiveMajor = input.field_of_study && SELECTIVE_MAJORS.has(input.field_of_study);
+  const intlAdj = isIntl ? TIER_CFG.intlPenalty : 1;
+  const majorAdj = isSelectiveMajor ? TIER_CFG.selectiveMajorPenalty : 1;
+  const effective = baseAdmit * intlAdj * majorAdj;
+  const fit = profileFitFromGpaSat(
+    input.student_gpa ?? 0,
+    input.student_sat ?? 1200,
+    input.school_sat_avg ?? 1200,
+  );
+  const fitMul = 0.5 + fit * 1.1;
+  const finalProb = Math.max(0, Math.min(0.95, effective * fitMul));
+
   let category: "Reach" | "Target" | "Safety";
-  if (probability < 0.25) category = "Reach";
-  else if (probability < 0.6) category = "Target";
-  else category = "Safety";
+  if (finalProb >= TIER_CFG.safetyCutoff) category = "Safety";
+  else if (finalProb >= TIER_CFG.targetCutoff) category = "Target";
+  else category = "Reach";
 
+  let guardrail: string | null = null;
+  if (category === "Safety" && baseAdmit < TIER_CFG.eliteAdmitMax) {
+    category = finalProb >= TIER_CFG.targetCutoff ? "Target" : "Reach";
+    guardrail = `School admits <${Math.round(TIER_CFG.eliteAdmitMax * 100)}% — cannot be Safety.`;
+  } else if (category === "Safety" && isIntl && baseAdmit < 0.35) {
+    category = "Target";
+    guardrail = "Selective school — never Safety for international applicants.";
+  }
+
+  return { baseAdmit, intlAdj, majorAdj, fit, finalProb, category, guardrail, isIntl, isSelectiveMajor };
+}
+
+function analyzeAdmissionChance(input: any) {
+  const c = classifyTier(input);
   return {
     school_name: input.school_name,
-    base_admission_rate: base,
-    probability: Number(probability.toFixed(3)),
-    category,
-    summary: `${input.school_name}: ${category} (${Math.round(probability * 100)}%)`,
+    base_admission_rate: c.baseAdmit,
+    international_adjustment: c.intlAdj,
+    major_competitiveness_adjustment: c.majorAdj,
+    profile_fit: Number(c.fit.toFixed(3)),
+    probability: Number(c.finalProb.toFixed(3)),
+    category: c.category,
+    guardrail_applied: c.guardrail,
+    summary: `${input.school_name}: ${c.category} (${Math.round(c.finalProb * 100)}%${c.isIntl ? ", intl-adjusted" : ""}${c.isSelectiveMajor ? ", competitive major" : ""})`,
   };
 }
 
