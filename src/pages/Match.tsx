@@ -300,9 +300,13 @@ const MatchInner = () => {
           <aside className="overflow-hidden">
             <ResultsPanel
               topFive={topFive}
+              candidatePool={originalTopFive}
               strategy={profile.tierStrategy}
               field={profile.field}
               onApplyStrategy={handleApplyStrategy}
+              onUseNearestMix={handleUseNearestMix}
+              onEditStrategy={handleEditStrategy}
+              onBroadenPool={handleBroadenPool}
               onClose={() => setShowResults(false)}
               onNewSearch={handleNewSearch}
               onAskFollowUp={handleAskFollowUp}
