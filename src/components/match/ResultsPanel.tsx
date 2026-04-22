@@ -70,15 +70,51 @@ const categoryBadge = (cat?: string) => {
   return { emoji: "✨", label: cat ?? "—", bg: "hsl(var(--muted))", color: "hsl(var(--muted-foreground))", ring: "hsl(var(--muted-foreground))" };
 };
 
-const CategoryStamp = ({ cat }: { cat?: string }) => {
+const CategoryStamp = ({ cat, school }: { cat?: string; school?: TopFiveSchool }) => {
   const b = categoryBadge(cat);
-  return (
+  const breakdown = (school as TopFiveSchool & { tier_breakdown?: import("@/lib/tierClassifier").TierBreakdown })
+    ?.tier_breakdown;
+  const stamp = (
     <span
       className="inline-flex items-center gap-1 text-[11px] font-extrabold px-2.5 py-1 rounded-full"
       style={{ background: b.bg, color: b.color, border: `2px solid ${b.ring}` }}
     >
       <span>{b.emoji}</span> {b.label}
     </span>
+  );
+  if (!breakdown) return stamp;
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button type="button" className="cursor-help">{stamp}</button>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-[260px] text-[11px] leading-snug">
+          <div className="font-semibold mb-1">Tier explainability</div>
+          <ul className="space-y-0.5">
+            <li>Base admit: {Math.round(breakdown.baseAdmit * 100)}%</li>
+            <li>Profile fit (GPA/SAT): {Math.round(breakdown.profileFit * 100)}%</li>
+            {breakdown.isInternational && (
+              <li>International adj: ×{breakdown.intlAdjustment}</li>
+            )}
+            {breakdown.isSelectiveMajor && (
+              <li>Competitive major adj: ×{breakdown.majorAdjustment}</li>
+            )}
+            <li className="font-semibold pt-1 border-t border-border/40 mt-1">
+              Final admit: {Math.round(breakdown.finalAdmitProb * 100)}% → {breakdown.category}
+            </li>
+            {breakdown.guardrailApplied && (
+              <li className="text-[10px] italic opacity-80">⚠️ {breakdown.guardrailApplied}</li>
+            )}
+          </ul>
+          {(breakdown.isInternational || breakdown.isSelectiveMajor) && (
+            <div className="mt-1 text-[10px] opacity-70">
+              International + major competitiveness adjustments applied.
+            </div>
+          )}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 };
 
@@ -265,7 +301,7 @@ const SchoolCard = ({
             <p className="text-xs text-muted-foreground font-semibold">📍 {location}</p>
           )}
         </div>
-        <CategoryStamp cat={school.admission_category} />
+        <CategoryStamp cat={school.admission_category} school={school} />
       </div>
 
       <div className="mt-3 mb-3">
@@ -516,7 +552,7 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
 
   const renderCell = (rowKey: string, s: TopFiveSchool, i: number) => {
     switch (rowKey) {
-      case "category": return <CategoryStamp cat={s.admission_category} />;
+      case "category": return <CategoryStamp cat={s.admission_category} school={s} />;
       case "score":
         return (
           <span className="font-extrabold" style={{ color: "hsl(var(--coral))" }}>

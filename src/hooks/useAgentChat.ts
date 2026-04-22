@@ -305,7 +305,17 @@ export const useAgentChat = () => {
                   : rawTop;
                 originalTopFiveRef.current = rawPool as TopFiveSchool[];
                 const requested = profile.tierStrategy;
-                const result = buildFinalMatchResult(rawPool as TopFiveSchool[], requested);
+                const classifierProfile = {
+                  nationality: profile.nationality,
+                  sat: profile.sat,
+                  gpa: profile.gpa,
+                  field: profile.field,
+                };
+                const result = buildFinalMatchResult(
+                  rawPool as TopFiveSchool[],
+                  requested,
+                  classifierProfile,
+                );
                 if (import.meta.env.DEV) {
                   // eslint-disable-next-line no-console
                   console.debug("[Match] canonical result", {
@@ -421,15 +431,29 @@ export const useAgentChat = () => {
   }, []);
 
   /** Re-run the canonical pipeline against the existing pool with a new mix. */
-  const reapplyStrategy = useCallback((nextStrategy: TierStrategy) => {
-    const pool = originalTopFiveRef.current;
-    if (!pool) return null;
-    const result = buildFinalMatchResult(pool, nextStrategy);
-    setFinalMatch(result);
-    setTopFive(result.finalTop5);
-    saveSchools(result.finalTop5);
-    return result;
-  }, []);
+  const reapplyStrategy = useCallback(
+    (nextStrategy: TierStrategy, profile?: Profile) => {
+      const pool = originalTopFiveRef.current;
+      if (!pool) return null;
+      const result = buildFinalMatchResult(
+        pool,
+        nextStrategy,
+        profile
+          ? {
+              nationality: profile.nationality,
+              sat: profile.sat,
+              gpa: profile.gpa,
+              field: profile.field,
+            }
+          : undefined,
+      );
+      setFinalMatch(result);
+      setTopFive(result.finalTop5);
+      saveSchools(result.finalTop5);
+      return result;
+    },
+    [],
+  );
 
   return {
     messages,
