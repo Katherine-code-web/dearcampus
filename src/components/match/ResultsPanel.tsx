@@ -675,20 +675,14 @@ const ResultsPanel = ({
             )}
           </div>
           {strategy && !validation.ok && (
-            <div className="text-[11px] font-semibold text-coral bg-coral/10 border border-coral/30 rounded-lg px-2 py-1.5 leading-snug">
-              ⚠️ Couldn't hit your exact {strategy.safety}-{strategy.target}-{strategy.reach} mix.
-              {validation.reasons[0] ? ` ${validation.reasons[0]}` : ""} Showing the closest available
-              schools, sorted by score.
-              {onApplyStrategy && (
-                <button
-                  type="button"
-                  onClick={onApplyStrategy}
-                  className="ml-1 underline font-extrabold"
-                >
-                  Re-apply
-                </button>
-              )}
-            </div>
+            <FeasibilityBanner
+              topFive={topFive}
+              candidatePool={candidatePool}
+              requested={strategy}
+              onUseNearest={(mix) => onUseNearestMix?.(mix)}
+              onEditStrategy={() => onEditStrategy?.()}
+              onBroadenPool={() => onBroadenPool?.()}
+            />
           )}
         </div>
       )}
