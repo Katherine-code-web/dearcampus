@@ -24,12 +24,16 @@ import { explainTier, validateTopFive } from "@/lib/strategy";
 import GlobalTertiaryEnrollment from "@/components/match/GlobalTertiaryEnrollment";
 import NegotiationLeveragePanel from "@/components/match/NegotiationLeveragePanel";
 import FeasibilityBanner from "@/components/match/FeasibilityBanner";
+import MatchDebugPanel from "@/components/match/MatchDebugPanel";
+import type { FinalMatchResult } from "@/lib/matchPipeline";
 
 type Props = {
   topFive: TopFiveSchool[] | null;
   /** The full candidate pool the agent ranked from. Optional but enables a
    *  more accurate feasibility check than using the rendered top 5 alone. */
   candidatePool?: TopFiveSchool[] | null;
+  /** Canonical pipeline result — drives the dev debug panel. */
+  finalMatch?: FinalMatchResult<TopFiveSchool> | null;
   strategy?: TierStrategy;
   field?: string;
   onApplyStrategy?: () => void;
@@ -605,6 +609,7 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
 const ResultsPanel = ({
   topFive,
   candidatePool,
+  finalMatch,
   strategy,
   field,
   onApplyStrategy,
@@ -688,6 +693,7 @@ const ResultsPanel = ({
       )}
 
       <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[hsl(var(--mint-soft))/40]">
+        {finalMatch && <MatchDebugPanel result={finalMatch} />}
         <GlobalTertiaryEnrollment />
         {topFive && topFive.length > 0 && <NegotiationLeveragePanel schools={topFive} />}
         {!topFive || topFive.length === 0 ? (
