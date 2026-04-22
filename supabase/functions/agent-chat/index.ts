@@ -637,6 +637,8 @@ async function rankAndRecommend(
   scored.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
 
   let final: any[];
+  let tierEnforced = false;
+  let shortfall: { safety: number; target: number; reach: number } | null = null;
   const tt = input.tier_targets;
   if (
     tt &&
@@ -652,17 +654,37 @@ async function rankAndRecommend(
       if (cat === "Safety" || cat === "Target" || cat === "Reach") buckets[cat].push(s);
       else leftovers.push(s);
     }
-    const wants: [string, number][] = [
-      ["Safety", tt.safety],
-      ["Target", tt.target],
-      ["Reach", tt.reach],
-    ];
-    const picked: any[] = [];
-    for (const [cat, n] of wants) picked.push(...buckets[cat].splice(0, n));
-    const remaining = [...buckets.Safety, ...buckets.Target, ...buckets.Reach, ...leftovers]
-      .sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+    // Exact-quota pick from each tier (sorted desc by score above).
+    const safetyPick = buckets.Safety.slice(0, tt.safety);
+    const targetPick = buckets.Target.slice(0, tt.target);
+    const reachPick = buckets.Reach.slice(0, tt.reach);
+    shortfall = {
+      safety: Math.max(0, tt.safety - safetyPick.length),
+      target: Math.max(0, tt.target - targetPick.length),
+      reach: Math.max(0, tt.reach - reachPick.length),
+    };
+    tierEnforced = shortfall.safety === 0 && shortfall.target === 0 && shortfall.reach === 0;
+
+    const picked = [...safetyPick, ...targetPick, ...reachPick];
+    // Backfill ONLY if a tier is short (so the UI still has 5 cards). The
+    // FeasibilityBanner on the client will warn the user about the mismatch.
+    const remaining = [
+      ...buckets.Safety.slice(tt.safety),
+      ...buckets.Target.slice(tt.target),
+      ...buckets.Reach.slice(tt.reach),
+      ...leftovers,
+    ].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
     while (picked.length < 5 && remaining.length) picked.push(remaining.shift()!);
-    picked.sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+
+    // Final ordering: Safety → Target → Reach, score-desc within each tier.
+    const tierRank = (c?: string) =>
+      c === "Safety" ? 0 : c === "Target" ? 1 : c === "Reach" ? 2 : 3;
+    picked.sort((a, b) => {
+      const ta = tierRank(a.admission_category);
+      const tb = tierRank(b.admission_category);
+      if (ta !== tb) return ta - tb;
+      return (b.score ?? 0) - (a.score ?? 0);
+    });
     final = picked;
   } else {
     final = scored.slice(0, 5);
@@ -689,9 +711,31 @@ async function rankAndRecommend(
     );
   }
 
-  return tt && (tt.safety + tt.target + tt.reach === 5)
-    ? { top_5: final, tier_targets_applied: tt }
-    : { top_5: final };
+  // Deterministic, machine-formatted summary lines the LLM MUST echo verbatim
+  // when narrating the Top 5. This eliminates LLM "freedom" to reorder, swap,
+  // or invent tier counts in the prose.
+  const fmtMoney = (n: any) => (Number.isFinite(Number(n)) ? `$${Math.round(Number(n)).toLocaleString()}` : "n/a");
+  const fmtPct = (n: any) => (Number.isFinite(Number(n)) ? `${Math.round(Number(n) * 100)}%` : "n/a");
+  const final_summary_lines = final.map((s, i) => {
+    const tier = s.admission_category ?? "Unknown";
+    const loc = [s.city, s.state].filter(Boolean).join(", ");
+    return `#${i + 1} ${s.school_name}${loc ? ` (${loc})` : ""} — ${tier} (${fmtPct(s.admission_probability)}), ~${fmtMoney(s.estimated_annual_cost)}/yr, score ${s.score ?? "n/a"}`;
+  });
+  const tier_counts = {
+    safety: final.filter((s) => s.admission_category === "Safety").length,
+    target: final.filter((s) => s.admission_category === "Target").length,
+    reach: final.filter((s) => s.admission_category === "Reach").length,
+  };
+
+  return {
+    top_5: final,
+    candidate_pool: scored,           // full scored list — client uses for feasibility & re-rank
+    tier_targets_applied: tt ?? null,
+    tier_enforced: tierEnforced,
+    tier_shortfall: shortfall,
+    tier_counts,
+    final_summary_lines,
+  };
 }
 
 async function runTool(
