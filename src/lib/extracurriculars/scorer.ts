@@ -134,13 +134,14 @@ export function scoreActivities(
 
   // ───── Strengths (top 3) ─────
   const strengths: string[] = [];
-  const ordered: Array<[string, number, number]> = [
+  type Row = [string, number, number];
+  const ordered: Row[] = ([
     ["commitment", commitment, COMMITMENT_MAX],
     ["leadership", leadership, LEADERSHIP_MAX],
     ["impact", impact, IMPACT_MAX],
     ["achievement", achievement, ACHIEVEMENT_MAX],
     ["majorFit", majorFit, MAJOR_FIT_MAX],
-  ].sort((a, b) => (b[1] / b[2]) - (a[1] / a[2])) as Array<[string, number, number]>;
+  ] as Row[]).sort((a, b) => b[1] / b[2] - a[1] / a[2]);
   for (const [name, val, max] of ordered) {
     if (strengths.length >= 3) break;
     if (val / max < 0.5) continue; // only highlight strong components
