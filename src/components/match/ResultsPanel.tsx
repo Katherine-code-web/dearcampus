@@ -435,6 +435,23 @@ const SchoolCard = ({
         </a>
       </div>
 
+      {(() => {
+        const exp = explainTier(school);
+        return (
+          <div className="mt-3 rounded-2xl border border-navy/10 bg-[hsl(var(--mint-soft))/40] p-2.5">
+            <div className="text-[11px] font-extrabold text-navy flex items-center gap-1">
+              <span>🧭 Why {exp.category}?</span>
+            </div>
+            <div className="text-[11px] text-foreground/80 italic mt-0.5">{exp.summary}</div>
+            <ul className="mt-1 text-[10.5px] text-foreground/75 list-disc pl-4 space-y-0.5">
+              {exp.factors.map((f, i) => (
+                <li key={i}>{f}</li>
+              ))}
+            </ul>
+          </div>
+        );
+      })()}
+
       {school.why_recommended && (
         <p className="mt-3 text-xs text-foreground/80 leading-relaxed border-t-2 border-dashed border-navy/10 pt-3">
           <span className="font-extrabold text-coral">🦊 Why this one: </span>
