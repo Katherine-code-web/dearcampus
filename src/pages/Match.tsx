@@ -10,7 +10,7 @@ import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Menu, Trophy, PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { useAgentChat, type TopFiveSchool } from "@/hooks/useAgentChat";
-import { rebucketByStrategy } from "@/lib/strategy";
+import { rebucketByStrategy, strategySummary, type TierStrategy } from "@/lib/strategy";
 import { TIPS, pickTipFor } from "@/lib/foxTips";
 
 const MatchInner = () => {
