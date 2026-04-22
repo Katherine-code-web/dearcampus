@@ -5,10 +5,12 @@ import Mascot from "@/components/Mascot";
 import ProfileSidebar from "@/components/match/ProfileSidebar";
 import ChatPanel from "@/components/match/ChatPanel";
 import ResultsPanel from "@/components/match/ResultsPanel";
+import AuditPanel from "@/components/match/AuditPanel";
 import { ProfileProvider, useProfile } from "@/context/ProfileContext";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Menu, Trophy, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Menu, Trophy, PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
 import { useAgentChat, type TopFiveSchool } from "@/hooks/useAgentChat";
 import { rebucketByStrategy, strategySummary, type TierStrategy } from "@/lib/strategy";
 import { TIPS, pickTipFor } from "@/lib/foxTips";
@@ -18,6 +20,8 @@ const MatchInner = () => {
   const [showResults, setShowResults] = useState(false);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [resultsSheetOpen, setResultsSheetOpen] = useState(false);
+  const [auditSheetOpen, setAuditSheetOpen] = useState(false);
+  const [rightTab, setRightTab] = useState<"results" | "audit">("results");
   const [profileCollapsed, setProfileCollapsed] = useState(false);
   const {
     messages,
@@ -204,32 +208,51 @@ const MatchInner = () => {
           </SheetContent>
         </Sheet>
 
-        {topFive && topFive.length > 0 && (
-          <Sheet open={resultsSheetOpen} onOpenChange={setResultsSheetOpen}>
+        <div className="flex items-center gap-2">
+          <Sheet open={auditSheetOpen} onOpenChange={setAuditSheetOpen}>
             <SheetTrigger asChild>
-              <Button size="sm" className="gradient-teal text-white">
-                <Trophy className="h-4 w-4 mr-2" /> Top 5
+              <Button variant="outline" size="sm">
+                <Sparkles className="h-4 w-4 mr-1.5" /> Audit
               </Button>
             </SheetTrigger>
             <SheetContent side="bottom" className="h-[85vh] p-0 overflow-hidden">
-              <ResultsPanel
+              <AuditPanel
                 topFive={topFive}
-                candidatePool={originalTopFive}
-                finalMatch={finalMatch}
-                strategy={profile.tierStrategy}
-                field={profile.field}
-                onApplyStrategy={handleApplyStrategy}
-                onUseNearestMix={handleUseNearestMix}
-                onEditStrategy={handleEditStrategy}
-                onBroadenPool={handleBroadenPool}
-                onClose={() => setResultsSheetOpen(false)}
-                onNewSearch={handleNewSearch}
-                onAskFollowUp={handleAskFollowUp}
-                onReachTip={handleReachTip}
+                onFocusProfile={() => {
+                  setAuditSheetOpen(false);
+                  setProfileSheetOpen(true);
+                }}
               />
             </SheetContent>
           </Sheet>
-        )}
+
+          {topFive && topFive.length > 0 && (
+            <Sheet open={resultsSheetOpen} onOpenChange={setResultsSheetOpen}>
+              <SheetTrigger asChild>
+                <Button size="sm" className="gradient-teal text-white">
+                  <Trophy className="h-4 w-4 mr-2" /> Top 5
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="bottom" className="h-[85vh] p-0 overflow-hidden">
+                <ResultsPanel
+                  topFive={topFive}
+                  candidatePool={originalTopFive}
+                  finalMatch={finalMatch}
+                  strategy={profile.tierStrategy}
+                  field={profile.field}
+                  onApplyStrategy={handleApplyStrategy}
+                  onUseNearestMix={handleUseNearestMix}
+                  onEditStrategy={handleEditStrategy}
+                  onBroadenPool={handleBroadenPool}
+                  onClose={() => setResultsSheetOpen(false)}
+                  onNewSearch={handleNewSearch}
+                  onAskFollowUp={handleAskFollowUp}
+                  onReachTip={handleReachTip}
+                />
+              </SheetContent>
+            </Sheet>
+          )}
+        </div>
       </div>
 
       {/* Desktop 3-panel grid */}
@@ -237,12 +260,8 @@ const MatchInner = () => {
         className="flex-1 hidden md:grid overflow-hidden pt-16"
         style={{
           gridTemplateColumns: profileCollapsed
-            ? showResults
-              ? "48px 1fr 380px"
-              : "48px 1fr"
-            : showResults
-              ? "300px 1fr 380px"
-              : "300px 1fr",
+            ? "48px 1fr 380px"
+            : "300px 1fr 380px",
         }}
       >
         {profileCollapsed ? (
@@ -298,25 +317,48 @@ const MatchInner = () => {
             onClearChat={handleClearChat}
           />
         </section>
-        {showResults && (
-          <aside className="overflow-hidden">
-            <ResultsPanel
-              topFive={topFive}
-              candidatePool={originalTopFive}
-              finalMatch={finalMatch}
-              strategy={profile.tierStrategy}
-              field={profile.field}
-              onApplyStrategy={handleApplyStrategy}
-              onUseNearestMix={handleUseNearestMix}
-              onEditStrategy={handleEditStrategy}
-              onBroadenPool={handleBroadenPool}
-              onClose={() => setShowResults(false)}
-              onNewSearch={handleNewSearch}
-              onAskFollowUp={handleAskFollowUp}
-              onReachTip={handleReachTip}
-            />
-          </aside>
-        )}
+        <aside className="overflow-hidden border-l border-border bg-card">
+          <Tabs
+            value={rightTab}
+            onValueChange={(v) => setRightTab(v as "results" | "audit")}
+            className="h-full flex flex-col"
+          >
+            <TabsList className="grid grid-cols-2 mx-3 mt-3">
+              <TabsTrigger value="results" disabled={!showResults}>
+                <Trophy className="h-4 w-4 mr-1.5" /> Top 5
+              </TabsTrigger>
+              <TabsTrigger value="audit">
+                <Sparkles className="h-4 w-4 mr-1.5" /> AI Audit
+              </TabsTrigger>
+            </TabsList>
+            <TabsContent value="results" className="flex-1 overflow-hidden mt-2 data-[state=inactive]:hidden">
+              {showResults ? (
+                <ResultsPanel
+                  topFive={topFive}
+                  candidatePool={originalTopFive}
+                  finalMatch={finalMatch}
+                  strategy={profile.tierStrategy}
+                  field={profile.field}
+                  onApplyStrategy={handleApplyStrategy}
+                  onUseNearestMix={handleUseNearestMix}
+                  onEditStrategy={handleEditStrategy}
+                  onBroadenPool={handleBroadenPool}
+                  onClose={() => setShowResults(false)}
+                  onNewSearch={handleNewSearch}
+                  onAskFollowUp={handleAskFollowUp}
+                  onReachTip={handleReachTip}
+                />
+              ) : (
+                <div className="p-6 text-sm text-muted-foreground">
+                  Generate your Top 5 to see results here.
+                </div>
+              )}
+            </TabsContent>
+            <TabsContent value="audit" className="flex-1 overflow-hidden mt-2 data-[state=inactive]:hidden">
+              <AuditPanel topFive={topFive} />
+            </TabsContent>
+          </Tabs>
+        </aside>
       </div>
 
       {/* Mobile chat (always visible) */}
