@@ -48,7 +48,7 @@ Step 2: Call check_financial_aid ONCE with nationality, gpa, sat, and field_of_s
 Step 3: You already have admission_rate, sat_avg from Step 1 results.
         Call analyze_admission_chance for your top 6-8 candidate schools
         IN A SINGLE ROUND (multiple tool calls in one response).
-        IMPORTANT: ALWAYS pass `nationality` and `field_of_study` so the
+        IMPORTANT: ALWAYS pass nationality and field_of_study so the
         classifier applies international + competitive-major adjustments.
 
 Step 4: Similarly, call calculate_cost_by_nationality for those same 6-8 schools
