@@ -27,9 +27,18 @@ import FeasibilityBanner from "@/components/match/FeasibilityBanner";
 
 type Props = {
   topFive: TopFiveSchool[] | null;
+  /** The full candidate pool the agent ranked from. Optional but enables a
+   *  more accurate feasibility check than using the rendered top 5 alone. */
+  candidatePool?: TopFiveSchool[] | null;
   strategy?: TierStrategy;
   field?: string;
   onApplyStrategy?: () => void;
+  /** Recovery: apply a relaxed but feasible mix and re-rank. */
+  onUseNearestMix?: (mix: TierStrategy) => void;
+  /** Recovery: open the strategy editor (profile sheet on mobile). */
+  onEditStrategy?: () => void;
+  /** Recovery: ask the agent to broaden filters and search again. */
+  onBroadenPool?: () => void;
   onClose: () => void;
   onNewSearch?: () => void;
   onAskFollowUp?: () => void;
