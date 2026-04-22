@@ -14,7 +14,7 @@ import { rebucketByStrategy, strategySummary, type TierStrategy } from "@/lib/st
 import { TIPS, pickTipFor } from "@/lib/foxTips";
 
 const MatchInner = () => {
-  const { profile, restoredFromStorage } = useProfile();
+  const { profile, setProfile, restoredFromStorage } = useProfile();
   const {
     messages,
     isStreaming,
