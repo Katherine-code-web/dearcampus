@@ -1,0 +1,186 @@
+// Canonical Match pipeline — Single Source of Truth.
+//
+// Every UI surface (chips, cards, compare modal, summary, leverage panel,
+// debug panel, chat text rewriter) MUST consume the `FinalMatchResult`
+// produced here. No component is allowed to re-rank, re-bucket, or
+// re-filter the candidate pool on its own.
+//
+// Pipeline stages (deterministic, data-layer only — no LLM in the loop):
+//   A. Build candidate pool                     (input)
+//   B. Compute scores + tiers per school        (assumed already done by ranker)
+//   C. Group by tier
+//   D. Enforce requested quotas (hard select)
+//   E. If shortfall → compute nearest feasible mix and re-select to fill 5
+//   F. Validate output (length === 5, exact mix, no dupes)
+//
+// Out: { finalTop5, requestedMix, actualMix, feasible, warning, debug }.
+
+import {
+  TOTAL_SLOTS,
+  checkFeasibility,
+  countSupply,
+  nearestFeasibleMix,
+  selectTopFive,
+  validateTopFive,
+  type TierStrategy,
+  type TierSupply,
+} from "./strategy";
+
+/** The minimal shape every school in the pool must satisfy to be ranked. */
+export type MatchSchool = {
+  unitid?: number;
+  school_name: string;
+  admission_category?: string;
+  score?: number;
+  // Everything else (cost, earnings, admission_probability…) is preserved
+  // unchanged by the pipeline and surfaced to UI as-is.
+  [key: string]: unknown;
+};
+
+export type FinalMatchResult<T extends MatchSchool = MatchSchool> = {
+  /** Authoritative array. ALWAYS length === 5 when `complete` is true. */
+  finalTop5: T[];
+  /** What the user asked for. */
+  requestedMix: TierStrategy;
+  /** What was actually delivered (derived from finalTop5). */
+  actualMix: TierStrategy;
+  /** True when actual === requested AND no duplicates AND length === 5. */
+  feasible: boolean;
+  /** True when finalTop5.length === 5. False only if the pool itself is < 5. */
+  complete: boolean;
+  /** Short, user-facing warning when feasible === false. */
+  warning?: string;
+  /** Computed nearest feasible mix when the request can't be met. */
+  nearestFeasible: TierStrategy;
+  /** Dev/debug payload — show in the runtime diagnostics panel. */
+  debug: {
+    poolSize: number;
+    poolDeduped: number;
+    byTierCounts: TierSupply;
+    selectedIds: (number | string)[];
+    fallbackApplied: boolean;
+    fallbackReason: string | null;
+    validationReasons: string[];
+  };
+};
+
+/**
+ * Build the canonical FinalMatchResult from a candidate pool + requested mix.
+ *
+ * Guarantees:
+ *  - Output is deterministic (same input → identical object).
+ *  - finalTop5 contains no duplicate unitids/names.
+ *  - When the pool has ≥ 5 schools, finalTop5.length === 5 regardless of mix
+ *    feasibility (we fall back to the nearest feasible mix, never silently
+ *    ignore the request).
+ *  - When the pool has < 5 schools, we return what we can and set complete=false.
+ */
+export function buildFinalMatchResult<T extends MatchSchool>(
+  pool: T[],
+  requested: TierStrategy,
+): FinalMatchResult<T> {
+  const safePool = Array.isArray(pool) ? pool : [];
+  const dedupSeen = new Set<string>();
+  const deduped: T[] = [];
+  for (const s of safePool) {
+    const key = s.unitid != null ? `id:${s.unitid}` : `name:${s.school_name}`;
+    if (!key || dedupSeen.has(key)) continue;
+    dedupSeen.add(key);
+    deduped.push(s);
+  }
+
+  const supply = countSupply(deduped);
+  const feasibility = checkFeasibility(deduped, requested);
+
+  // Stage D: try the exact requested mix.
+  const exactPick = selectTopFive(deduped, requested);
+
+  let finalTop5: T[];
+  let actualMixApplied: TierStrategy = requested;
+  let fallbackApplied = false;
+  let fallbackReason: string | null = null;
+
+  if (exactPick.complete) {
+    finalTop5 = exactPick.picked;
+  } else if (supply.total >= TOTAL_SLOTS) {
+    // Stage E: pool is large enough overall but tier mix can't be met exactly.
+    // Auto-relax to nearestFeasibleMix and re-select. We never silently keep
+    // a wrong distribution — the UI banner will surface this.
+    const nearest = nearestFeasibleMix(requested, supply);
+    const nearestPick = selectTopFive(deduped, nearest);
+    finalTop5 = nearestPick.picked;
+    actualMixApplied = nearest;
+    fallbackApplied = true;
+    fallbackReason = `Requested ${strategyToString(requested)} not achievable from pool — relaxed to ${strategyToString(nearest)}.`;
+  } else {
+    // Pool itself is short; return whatever we could pick.
+    finalTop5 = exactPick.picked;
+    fallbackApplied = true;
+    fallbackReason = `Pool only has ${supply.total} school(s); need ${TOTAL_SLOTS}.`;
+  }
+
+  // Derive actualMix straight from finalTop5 (single source of truth).
+  const actualMix: TierStrategy = { safety: 0, target: 0, reach: 0 };
+  for (const s of finalTop5) {
+    if (s.admission_category === "Safety") actualMix.safety++;
+    else if (s.admission_category === "Target") actualMix.target++;
+    else if (s.admission_category === "Reach") actualMix.reach++;
+  }
+
+  const validation = validateTopFive(finalTop5, requested);
+  const complete = finalTop5.length === TOTAL_SLOTS;
+  const feasible =
+    complete &&
+    actualMix.safety === requested.safety &&
+    actualMix.target === requested.target &&
+    actualMix.reach === requested.reach &&
+    validation.reasons.every((r) => !/duplicate/i.test(r));
+
+  const warning = feasible
+    ? undefined
+    : fallbackReason ??
+      `Couldn't satisfy ${strategyToString(requested)} with current filters — showing ${strategyToString(actualMix)}.`;
+
+  const selectedIds = finalTop5.map((s) => s.unitid ?? s.school_name);
+
+  return {
+    finalTop5,
+    requestedMix: requested,
+    actualMix,
+    feasible,
+    complete,
+    warning,
+    nearestFeasible: feasibility.nearestFeasible,
+    debug: {
+      poolSize: safePool.length,
+      poolDeduped: deduped.length,
+      byTierCounts: supply,
+      selectedIds,
+      fallbackApplied,
+      fallbackReason,
+      validationReasons: validation.reasons,
+    },
+  };
+}
+
+export function strategyToString(s: TierStrategy): string {
+  return `${s.safety}-${s.target}-${s.reach}`;
+}
+
+/**
+ * Regenerate the assistant's "Top 5" summary block from the canonical
+ * finalTop5 array. Used to overwrite any LLM text that disagrees with the
+ * post-processed result (LLM boundary rule).
+ */
+export function summarizeFinalTop5<T extends MatchSchool>(result: FinalMatchResult<T>): string {
+  const { finalTop5, actualMix, requestedMix, feasible, warning } = result;
+  const header = feasible
+    ? `🎓 Your Top 5 (${strategyToString(actualMix)} — matches your strategy):`
+    : `🎓 Your Top 5 (${strategyToString(actualMix)} — requested ${strategyToString(requestedMix)}):`;
+  const lines = finalTop5.map((s, i) => {
+    const cat = s.admission_category ?? "—";
+    const score = typeof s.score === "number" ? ` · ${s.score.toFixed(1)}/10` : "";
+    return `${i + 1}. ${s.school_name} (${cat}${score})`;
+  });
+  return [header, ...lines, warning ? `\n⚠️ ${warning}` : ""].filter(Boolean).join("\n");
+}

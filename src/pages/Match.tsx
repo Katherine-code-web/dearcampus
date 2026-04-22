@@ -27,6 +27,7 @@ const MatchInner = () => {
     topFive,
     setTopFive,
     originalTopFive,
+    finalMatch,
     error,
     sendMessage,
     pushAssistantTip,
@@ -214,6 +215,7 @@ const MatchInner = () => {
               <ResultsPanel
                 topFive={topFive}
                 candidatePool={originalTopFive}
+                finalMatch={finalMatch}
                 strategy={profile.tierStrategy}
                 field={profile.field}
                 onApplyStrategy={handleApplyStrategy}
@@ -301,6 +303,7 @@ const MatchInner = () => {
             <ResultsPanel
               topFive={topFive}
               candidatePool={originalTopFive}
+              finalMatch={finalMatch}
               strategy={profile.tierStrategy}
               field={profile.field}
               onApplyStrategy={handleApplyStrategy}
