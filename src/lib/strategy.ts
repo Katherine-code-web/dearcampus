@@ -100,16 +100,36 @@ export function strategySummary(s: TierStrategy): string {
 
 /**
  * Re-bucket an existing Top 5 list to match the requested tier counts.
- * Tries to preserve the agent's composite ranking inside each tier.
- * If the pool is short on a tier, fills remaining slots with leftovers
- * (still in score order).
+ *
+ * Deterministic pipeline:
+ *   A. de-duplicate by school identity (unitid → school_name)
+ *   B. sort the pool by composite score (desc)
+ *   C. split into Safety / Target / Reach buckets
+ *   D. pick exactly the requested count per tier (when supply allows)
+ *   E. if a tier is short, fill from the remaining pool in score order
+ *      (this is the only path that can break exact tier counts; callers
+ *      should run `validateTopFive` to surface that to users)
+ *   F. final sort: Safety → Target → Reach, score-desc within each tier
  */
-export function rebucketByStrategy<T extends { admission_category?: string; score?: number }>(
-  schools: T[],
-  strategy: TierStrategy,
-): T[] {
+export function rebucketByStrategy<
+  T extends { admission_category?: string; score?: number; school_name?: string; unitid?: number },
+>(schools: T[], strategy: TierStrategy): T[] {
   if (!schools?.length) return [];
-  const sorted = [...schools].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+
+  // A. dedupe
+  const seen = new Set<string>();
+  const unique: T[] = [];
+  for (const s of schools) {
+    const key = s.unitid != null ? `id:${s.unitid}` : `name:${s.school_name ?? ""}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    unique.push(s);
+  }
+
+  // B. sort
+  const sorted = [...unique].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+
+  // C. bucket
   const buckets: Record<string, T[]> = { Safety: [], Target: [], Reach: [] };
   const leftovers: T[] = [];
   for (const s of sorted) {
@@ -117,6 +137,8 @@ export function rebucketByStrategy<T extends { admission_category?: string; scor
     if (cat === "Safety" || cat === "Target" || cat === "Reach") buckets[cat].push(s);
     else leftovers.push(s);
   }
+
+  // D. exact picks
   const wants: [keyof typeof buckets, number][] = [
     ["Safety", strategy.safety],
     ["Target", strategy.target],
@@ -126,16 +148,16 @@ export function rebucketByStrategy<T extends { admission_category?: string; scor
   for (const [cat, n] of wants) {
     picked.push(...buckets[cat].splice(0, n));
   }
-  // Fill any short slots with whatever's left, preserving score order.
+
+  // E. backfill — only fires when a tier's supply is short.
   const remaining = [...buckets.Safety, ...buckets.Target, ...buckets.Reach, ...leftovers].sort(
     (a, b) => (b.score ?? 0) - (a.score ?? 0),
   );
   while (picked.length < TOTAL_SLOTS && remaining.length) {
     picked.push(remaining.shift()!);
   }
-  // Order: Safety slots first, then Target, then Reach (strategy visual order).
-  // Within each tier, preserve composite score order. This guarantees that when
-  // strategy.safety >= 1, the #1 card is a Safety school.
+
+  // F. final ordering
   const tierRank = (cat?: string) =>
     cat === "Safety" ? 0 : cat === "Target" ? 1 : cat === "Reach" ? 2 : 3;
   return picked.sort((a, b) => {
@@ -144,4 +166,49 @@ export function rebucketByStrategy<T extends { admission_category?: string; scor
     if (ta !== tb) return ta - tb;
     return (b.score ?? 0) - (a.score ?? 0);
   });
+}
+
+/** Runtime assertions for the rendered Top 5. Returns `ok` + reasons. */
+export type TopFiveValidation = {
+  ok: boolean;
+  reasons: string[];
+  counts: TierStrategy;
+};
+
+export function validateTopFive<
+  T extends { admission_category?: string; school_name?: string; unitid?: number },
+>(schools: T[], requested: TierStrategy): TopFiveValidation {
+  const reasons: string[] = [];
+  const counts: TierStrategy = { safety: 0, target: 0, reach: 0 };
+  const ids = new Set<string>();
+  let dupes = 0;
+
+  for (const s of schools) {
+    if (s.admission_category === "Safety") counts.safety++;
+    else if (s.admission_category === "Target") counts.target++;
+    else if (s.admission_category === "Reach") counts.reach++;
+    const key = s.unitid != null ? `id:${s.unitid}` : `name:${s.school_name ?? ""}`;
+    if (ids.has(key)) dupes++;
+    ids.add(key);
+  }
+
+  if (schools.length !== TOTAL_SLOTS)
+    reasons.push(`Expected ${TOTAL_SLOTS} schools, got ${schools.length}.`);
+  if (dupes > 0) reasons.push(`${dupes} duplicate school${dupes > 1 ? "s" : ""} in the list.`);
+  if (
+    counts.safety !== requested.safety ||
+    counts.target !== requested.target ||
+    counts.reach !== requested.reach
+  ) {
+    reasons.push(
+      `Tier mix is ${counts.safety}-${counts.target}-${counts.reach}, requested ${requested.safety}-${requested.target}-${requested.reach}.`,
+    );
+  }
+
+  if (import.meta.env.DEV && reasons.length) {
+    // eslint-disable-next-line no-console
+    console.warn("[Top5] validation issues:", reasons, { counts, requested });
+  }
+
+  return { ok: reasons.length === 0, reasons, counts };
 }
