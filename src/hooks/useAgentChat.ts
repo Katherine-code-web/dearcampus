@@ -7,6 +7,7 @@ import {
   type ScholarshipLink,
 } from "@/lib/scholarships";
 import { selectTopFive, validateTopFive } from "@/lib/strategy";
+import { buildFinalMatchResult, summarizeFinalTop5, type FinalMatchResult } from "@/lib/matchPipeline";
 import {
   loadChat,
   loadQuota,
@@ -136,6 +137,7 @@ export const useAgentChat = () => {
     return stored?.used ?? 0;
   });
   const [topFive, setTopFive] = useState<TopFiveSchool[] | null>(null);
+  const [finalMatch, setFinalMatch] = useState<FinalMatchResult<TopFiveSchool> | null>(null);
   const originalTopFiveRef = useRef<TopFiveSchool[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -294,33 +296,42 @@ export const useAgentChat = () => {
                 ),
               }));
               if (evt.tool_name === "rank_and_recommend" && evt.result?.top_5) {
-                // Hard constraint: enforce the user's exact tier mix on the
-                // client BEFORE exposing top_5 to UI/chat. The server-side
-                // selector is best-effort; this is the authoritative pass.
+                // Canonical pipeline (Single Source of Truth):
+                //   pool → buildFinalMatchResult → finalMatch.finalTop5
+                // Every UI surface reads from `finalMatch.finalTop5`.
                 const rawTop = Array.isArray(evt.result.top_5) ? evt.result.top_5 : [];
                 const rawPool = Array.isArray(evt.result.candidate_pool)
                   ? evt.result.candidate_pool
                   : rawTop;
                 originalTopFiveRef.current = rawPool as TopFiveSchool[];
                 const requested = profile.tierStrategy;
-                const sel = selectTopFive(rawPool as TopFiveSchool[], requested);
-                // Use the deterministic exact-quota pick when complete; if the
-                // pool is short, fall back to the server's best-effort top_5
-                // (which already includes silent backfill) so the user still
-                // sees something — the FeasibilityBanner will warn them.
-                const finalTop = sel.complete ? sel.picked : (rawTop as TopFiveSchool[]);
+                const result = buildFinalMatchResult(rawPool as TopFiveSchool[], requested);
                 if (import.meta.env.DEV) {
                   // eslint-disable-next-line no-console
-                  console.debug("[Top5] selectTopFive", {
+                  console.debug("[Match] canonical result", {
                     requested,
-                    shortfall: sel.shortfall,
-                    exact: sel.exact,
-                    complete: sel.complete,
-                    validation: validateTopFive(finalTop, requested),
+                    actual: result.actualMix,
+                    feasible: result.feasible,
+                    complete: result.complete,
+                    debug: result.debug,
                   });
                 }
-                setTopFive(finalTop);
-                saveSchools(finalTop);
+                setFinalMatch(result);
+                setTopFive(result.finalTop5);
+                saveSchools(result.finalTop5);
+
+                // LLM boundary rule: rewrite assistant text from finalTop5 if
+                // the LLM's text disagrees with the canonical mix or names.
+                const llmText = assistantText;
+                const finalNames = result.finalTop5.map((s) => s.school_name);
+                const mentionsAll = finalNames.every((n) => llmText.includes(n));
+                if (!mentionsAll || !result.feasible) {
+                  const rewritten = summarizeFinalTop5(result);
+                  assistantText = llmText
+                    ? `${llmText}\n\n${rewritten}`
+                    : rewritten;
+                  updateAssistant((m) => ({ ...m, content: assistantText }));
+                }
               }
             } else if (evt.type === "final") {
               assistantText = evt.content || assistantText || "Done.";
