@@ -6,7 +6,7 @@ import {
   pickFoxLine,
   type ScholarshipLink,
 } from "@/lib/scholarships";
-import { selectTopFive, validateTopFive } from "@/lib/strategy";
+import { selectTopFive, validateTopFive, type TierStrategy } from "@/lib/strategy";
 import { buildFinalMatchResult, summarizeFinalTop5, type FinalMatchResult } from "@/lib/matchPipeline";
 import {
   loadChat,
