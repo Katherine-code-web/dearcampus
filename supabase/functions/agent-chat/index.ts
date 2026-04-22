@@ -652,14 +652,47 @@ async function rankAndRecommend(
   fieldOfStudy: string | null,
 ) {
   const cands: any[] = input.candidates ?? [];
-  const w = input.student_profile?.weights ?? {};
+  const studentProfile = input.student_profile ?? {};
+  const w = studentProfile.weights ?? {};
   const totalW = (w.cost ?? 3) + (w.employment ?? 3) + (w.prestige ?? 3) + (w.admission ?? 3) || 12;
   const wCost = (w.cost ?? 3) / totalW;
   const wEmp = (w.employment ?? 3) / totalW;
   const wAdm = (w.admission ?? 3) / totalW;
   const wPrestige = (w.prestige ?? 3) / totalW;
 
-  const budget = input.student_profile?.budget ?? 40000;
+  const budget = studentProfile.budget ?? 40000;
+
+  // ---- Canonical re-classification: recompute tier for EVERY candidate
+  // using the deterministic profile-aware classifier. This guarantees the
+  // LLM cannot mis-label (e.g., GA Tech as Safety for an intl 3.5/1440).
+  const studentNationality = studentProfile.nationality ?? "";
+  const studentField = studentProfile.field ?? studentProfile.fieldOfStudy ?? null;
+  const studentSat = studentProfile.sat ?? 1200;
+  const studentGpa = studentProfile.gpa ?? 0;
+  for (const c of cands) {
+    const breakdown = classifyTier({
+      admission_rate:
+        Number.isFinite(c.admission_probability) && (!Number.isFinite(c.admission_rate))
+          ? c.admission_probability
+          : c.admission_rate,
+      school_sat_avg: c.school_sat_avg ?? c.sat_avg,
+      student_sat: studentSat,
+      student_gpa: studentGpa,
+      nationality: studentNationality,
+      field_of_study: studentField,
+    });
+    c.admission_probability = breakdown.finalProb;
+    c.admission_category = breakdown.category;
+    c.tier_breakdown = {
+      base_admit: breakdown.baseAdmit,
+      intl_adjustment: breakdown.intlAdj,
+      major_adjustment: breakdown.majorAdj,
+      profile_fit: breakdown.fit,
+      final_admit_prob: breakdown.finalProb,
+      guardrail: breakdown.guardrail,
+    };
+  }
+
 
   const scored = cands.map((c) => {
     const costScore = c.estimated_annual_cost
