@@ -294,9 +294,33 @@ export const useAgentChat = () => {
                 ),
               }));
               if (evt.tool_name === "rank_and_recommend" && evt.result?.top_5) {
-                originalTopFiveRef.current = evt.result.top_5;
-                setTopFive(evt.result.top_5);
-                saveSchools(evt.result.top_5);
+                // Hard constraint: enforce the user's exact tier mix on the
+                // client BEFORE exposing top_5 to UI/chat. The server-side
+                // selector is best-effort; this is the authoritative pass.
+                const rawTop = Array.isArray(evt.result.top_5) ? evt.result.top_5 : [];
+                const rawPool = Array.isArray(evt.result.candidate_pool)
+                  ? evt.result.candidate_pool
+                  : rawTop;
+                originalTopFiveRef.current = rawPool as TopFiveSchool[];
+                const requested = profile.tierStrategy;
+                const sel = selectTopFive(rawPool as TopFiveSchool[], requested);
+                // Use the deterministic exact-quota pick when complete; if the
+                // pool is short, fall back to the server's best-effort top_5
+                // (which already includes silent backfill) so the user still
+                // sees something — the FeasibilityBanner will warn them.
+                const finalTop = sel.complete ? sel.picked : (rawTop as TopFiveSchool[]);
+                if (import.meta.env.DEV) {
+                  // eslint-disable-next-line no-console
+                  console.debug("[Top5] selectTopFive", {
+                    requested,
+                    shortfall: sel.shortfall,
+                    exact: sel.exact,
+                    complete: sel.complete,
+                    validation: validateTopFive(finalTop, requested),
+                  });
+                }
+                setTopFive(finalTop);
+                saveSchools(finalTop);
               }
             } else if (evt.type === "final") {
               assistantText = evt.content || assistantText || "Done.";
