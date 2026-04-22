@@ -83,6 +83,7 @@ export type FinalMatchResult<T extends MatchSchool = MatchSchool> = {
 export function buildFinalMatchResult<T extends MatchSchool>(
   pool: T[],
   requested: TierStrategy,
+  profile?: ClassifierProfile,
 ): FinalMatchResult<T> {
   const safePool = Array.isArray(pool) ? pool : [];
   const dedupSeen = new Set<string>();
@@ -91,7 +92,29 @@ export function buildFinalMatchResult<T extends MatchSchool>(
     const key = s.unitid != null ? `id:${s.unitid}` : `name:${s.school_name}`;
     if (!key || dedupSeen.has(key)) continue;
     dedupSeen.add(key);
-    deduped.push(s);
+    // If a profile is provided, RE-CLASSIFY each school using the
+    // deterministic tier classifier. This is the canonical guard against
+    // upstream (LLM/edge function) mis-labels.
+    let next: T = s;
+    if (profile) {
+      const breakdown = classifySchoolTier(
+        {
+          school_name: s.school_name,
+          admission_rate: (s as { admission_rate?: number }).admission_rate,
+          admission_probability: (s as { admission_probability?: number }).admission_probability,
+          sat_avg: (s as { sat_avg?: number }).sat_avg,
+          school_sat_avg: (s as { school_sat_avg?: number }).school_sat_avg,
+        },
+        profile,
+      );
+      next = {
+        ...s,
+        admission_category: breakdown.category,
+        admission_probability: breakdown.finalAdmitProb,
+        tier_breakdown: breakdown,
+      } as T & { tier_breakdown: TierBreakdown };
+    }
+    deduped.push(next);
   }
 
   const supply = countSupply(deduped);
