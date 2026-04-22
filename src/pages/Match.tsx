@@ -20,6 +20,8 @@ const MatchInner = () => {
   const [showResults, setShowResults] = useState(false);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [resultsSheetOpen, setResultsSheetOpen] = useState(false);
+  const [auditSheetOpen, setAuditSheetOpen] = useState(false);
+  const [rightTab, setRightTab] = useState<"results" | "audit">("results");
   const [profileCollapsed, setProfileCollapsed] = useState(false);
   const {
     messages,
