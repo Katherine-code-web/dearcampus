@@ -305,7 +305,17 @@ export const useAgentChat = () => {
                   : rawTop;
                 originalTopFiveRef.current = rawPool as TopFiveSchool[];
                 const requested = profile.tierStrategy;
-                const result = buildFinalMatchResult(rawPool as TopFiveSchool[], requested);
+                const classifierProfile = {
+                  nationality: profile.nationality,
+                  sat: profile.sat,
+                  gpa: profile.gpa,
+                  field: profile.field,
+                };
+                const result = buildFinalMatchResult(
+                  rawPool as TopFiveSchool[],
+                  requested,
+                  classifierProfile,
+                );
                 if (import.meta.env.DEV) {
                   // eslint-disable-next-line no-console
                   console.debug("[Match] canonical result", {
