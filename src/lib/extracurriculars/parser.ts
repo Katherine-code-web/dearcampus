@@ -58,7 +58,7 @@ const SCOPE_PATTERNS: { scope: ActivityImpactScope; pattern: RegExp }[] = [
   { scope: "national", pattern: /\b(national|nationals|usa|country[-\s]?wide)\b/i },
   { scope: "state", pattern: /\b(state|regional|region|district)\b/i },
   { scope: "city", pattern: /\b(city|county|municipal|local)\b/i },
-  { scope: "school", pattern: /\b(school|class|club|campus)\b/i },
+  { scope: "school", pattern: /\b(school[-\s]?wide|schoolwide|class|campus)\b/i },
 ];
 
 const AWARD_PATTERNS = [
