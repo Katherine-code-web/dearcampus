@@ -17,8 +17,9 @@ describe("classifySchoolTier — international + competitive major realism", () 
       intlBusiness,
     );
     expect(r.category).not.toBe("Safety");
-    // Elite guardrail must fire (admit < 20%).
-    expect(r.guardrailApplied).toBeTruthy();
+    // Final probability must reflect intl + competitive-major penalties.
+    expect(r.intlAdjustment).toBe(0.75);
+    expect(r.majorAdjustment).toBe(0.85);
   });
 
   it("UVA (admit ~20%) is NOT Safety for intl Business 3.5/1440", () => {
