@@ -602,7 +602,20 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
   );
 };
 
-const ResultsPanel = ({ topFive, strategy, field, onApplyStrategy, onClose, onNewSearch, onAskFollowUp, onReachTip }: Props) => {
+const ResultsPanel = ({
+  topFive,
+  candidatePool,
+  strategy,
+  field,
+  onApplyStrategy,
+  onUseNearestMix,
+  onEditStrategy,
+  onBroadenPool,
+  onClose,
+  onNewSearch,
+  onAskFollowUp,
+  onReachTip,
+}: Props) => {
   const [compareOpen, setCompareOpen] = useState(false);
 
   // Single source of truth for tier counts + validation.
