@@ -300,7 +300,8 @@ const TOOLS = [
   },
   {
     name: "analyze_admission_chance",
-    description: "Estimate admission probability for one school given the student's SAT and GPA. Returns probability and category (Reach/Target/Safety).",
+    description:
+      "Estimate admission probability for one school given the student's SAT, GPA, nationality, and intended major. International applicants and selective majors (CS, Engineering, Business) receive stricter, deterministic adjustments. Returns probability, breakdown, and category (Reach/Target/Safety).",
     input_schema: {
       type: "object",
       properties: {
@@ -309,6 +310,8 @@ const TOOLS = [
         school_sat_avg: { type: "number" },
         student_sat: { type: "number" },
         student_gpa: { type: "number" },
+        nationality: { type: "string", description: "Student nationality — 'United States' = domestic." },
+        field_of_study: { type: "string", description: "Intended major; selective majors get an extra penalty." },
       },
       required: ["school_name", "admission_rate", "student_sat", "student_gpa"],
     },
