@@ -352,6 +352,66 @@ export const useAgentChat = () => {
                 setTopFive(result.finalTop5);
                 saveSchools(result.finalTop5);
 
+                // ─── Telemetry ────────────────────────────────────────────
+                const arm = armRef.current?.arm ?? "control";
+                const requestId = newRequestId();
+                lastRequestIdRef.current = requestId;
+                lastResultAtRef.current = Date.now();
+                const cfg = getActiveCalibration();
+                const userSegment: UserSegment =
+                  profile.nationality && profile.nationality !== "United States"
+                    ? "intl"
+                    : "domestic";
+                const majorBucket: MajorBucket =
+                  profile.field && cfg.params.competitiveMajors.includes(profile.field)
+                    ? "competitive"
+                    : "non_competitive";
+                emitEvent({
+                  requestId,
+                  arm,
+                  type: "match_generation_completed",
+                  payload: {
+                    user_segment: userSegment,
+                    major_bucket: majorBucket,
+                    requested_mix: requested,
+                    actual_mix: result.actualMix,
+                    exact_mix_satisfied: result.feasible,
+                    fallback_used: result.debug.fallbackApplied,
+                    fallback_reason: result.debug.fallbackReason,
+                    pool_size_raw: result.debug.poolSize,
+                    pool_size_deduped: result.debug.poolDeduped,
+                    by_tier_counts_before_selection: {
+                      safety: result.debug.byTierCounts.safety,
+                      target: result.debug.byTierCounts.target,
+                      reach: result.debug.byTierCounts.reach,
+                    },
+                    selected_school_ids: result.finalTop5.map((s) =>
+                      hashSchoolId(s.unitid ?? s.school_name),
+                    ),
+                    score_distribution_summary: result.debug.scoreDistribution,
+                  },
+                });
+                result.finalTop5.forEach((s, i) => {
+                  const b = result.debug.tierBreakdowns[i];
+                  if (!b) return;
+                  emitEvent({
+                    requestId,
+                    arm,
+                    type: "tier_assignment_explained",
+                    payload: {
+                      school_id: hashSchoolId(s.unitid ?? s.school_name),
+                      base_admit: b.baseAdmit,
+                      profile_fit: b.profileFit,
+                      applied_international_penalty: b.intlAdjustment,
+                      applied_major_penalty: b.majorAdjustment,
+                      final_admit_prob: b.finalAdmitProb,
+                      assigned_tier: b.category,
+                      blocked_safety_by_guardrail: !!b.guardrailApplied,
+                      guardrail_reason: b.guardrailApplied,
+                    },
+                  });
+                });
+
                 // LLM boundary rule: rewrite assistant text from finalTop5 if
                 // the LLM's text disagrees with the canonical mix or names.
                 const llmText = assistantText;
