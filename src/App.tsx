@@ -9,6 +9,7 @@ import About from "./pages/About.tsx";
 import AboutData from "./pages/AboutData.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import OnboardingModal from "./components/OnboardingModal";
+import { ProfileProvider } from "@/context/ProfileContext";
 
 const queryClient = new QueryClient();
 
@@ -18,15 +19,17 @@ const App = () => (
       <Toaster />
       <Sonner />
       <BrowserRouter>
-        <OnboardingModal />
-        <Routes>
-          <Route path="/" element={<Index />} />
-          <Route path="/match" element={<Match />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/about-data" element={<AboutData />} />
-          {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <ProfileProvider>
+          <OnboardingModal />
+          <Routes>
+            <Route path="/" element={<Index />} />
+            <Route path="/match" element={<Match />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/about-data" element={<AboutData />} />
+            {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </ProfileProvider>
       </BrowserRouter>
     </TooltipProvider>
   </QueryClientProvider>

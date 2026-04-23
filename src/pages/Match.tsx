@@ -6,7 +6,8 @@ import ProfileSidebar from "@/components/match/ProfileSidebar";
 import ChatPanel from "@/components/match/ChatPanel";
 import ResultsPanel from "@/components/match/ResultsPanel";
 import AuditPanel from "@/components/match/AuditPanel";
-import { ProfileProvider, useProfile } from "@/context/ProfileContext";
+import { useProfile, composeProfileMessage } from "@/context/ProfileContext";
+import { useLocation } from "react-router-dom";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -411,10 +412,6 @@ const MatchInner = () => {
   );
 };
 
-const Match = () => (
-  <ProfileProvider>
-    <MatchInner />
-  </ProfileProvider>
-);
+const Match = () => <MatchInner />;
 
 export default Match;
