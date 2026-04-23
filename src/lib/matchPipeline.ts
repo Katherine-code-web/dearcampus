@@ -30,6 +30,7 @@ import {
   type ClassifierProfile,
   type TierBreakdown,
 } from "./tierClassifier";
+import type { CalibrationParams } from "./calibration/config";
 
 /** The minimal shape every school in the pool must satisfy to be ranked. */
 export type MatchSchool = {
@@ -66,6 +67,8 @@ export type FinalMatchResult<T extends MatchSchool = MatchSchool> = {
     fallbackApplied: boolean;
     fallbackReason: string | null;
     validationReasons: string[];
+    scoreDistribution: { min: number; mean: number; max: number };
+    tierBreakdowns: TierBreakdown[];
   };
 };
 
@@ -84,6 +87,7 @@ export function buildFinalMatchResult<T extends MatchSchool>(
   pool: T[],
   requested: TierStrategy,
   profile?: ClassifierProfile,
+  paramsOverride?: CalibrationParams,
 ): FinalMatchResult<T> {
   const safePool = Array.isArray(pool) ? pool : [];
   const dedupSeen = new Set<string>();
