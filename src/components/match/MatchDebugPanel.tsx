@@ -17,7 +17,10 @@ type Props = {
 
 const MatchDebugPanel = ({ result, experimentArm }: Props) => {
   const [open, setOpen] = useState(false);
-  if (!import.meta.env.DEV || !result) return null;
+  const debugEnabled =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("debug") === "true";
+  if (!debugEnabled || !result) return null;
 
   const { requestedMix, actualMix, feasible, complete, debug } = result;
   const okMix =

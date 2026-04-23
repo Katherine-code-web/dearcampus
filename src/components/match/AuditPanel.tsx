@@ -14,7 +14,6 @@ import { useExtracurriculars } from "@/hooks/useExtracurriculars";
 import { computeReadiness, buildHandoffPack, type MissingItem } from "@/lib/readiness";
 import { downloadHandoffJson, downloadHandoffPdf } from "@/lib/handoffExport";
 import type { TopFiveSchool } from "@/hooks/useAgentChat";
-import { tierFromRatio } from "@/lib/tiers";
 import { toast } from "sonner";
 
 type Props = {
@@ -60,10 +59,7 @@ const AuditPanel = ({ topFive, onFocusProfile }: Props) => {
         name: s.school_name,
         state: s.state,
         city: s.city,
-        tier:
-          s.admission_probability !== undefined
-            ? tierFromRatio(s.admission_probability).name
-            : undefined,
+        tier: s.admission_category,
         estimated_annual_cost: s.estimated_annual_cost,
         median_earnings_10yr: s.median_earnings_10yr,
         admission_probability: s.admission_probability,
