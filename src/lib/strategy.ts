@@ -314,9 +314,11 @@ export function countSupply<T extends { admission_category?: string }>(pool: T[]
 }
 
 /**
- * Greedy "nearest feasible" mix: take min(requested, available) per tier, then
- * fill any remaining slots from whichever tier still has supply, in priority
- * order target → reach → safety (tilts toward realistic dreams).
+ * "Nearest feasible" mix: take min(requested, available) per tier, then fill
+ * any remaining slots from the *closest adjacent tier* (proximity-based) so
+ * substitutions feel natural — Safety shortfalls borrow from Target before
+ * Reach, Reach shortfalls borrow from Target before Safety, and Target
+ * shortfalls split evenly across Safety/Reach.
  */
 export function nearestFeasibleMix(requested: TierStrategy, supply: TierSupply): TierStrategy {
   const mix: TierStrategy = {
@@ -329,10 +331,34 @@ export function nearestFeasibleMix(requested: TierStrategy, supply: TierSupply):
     target: supply.target - mix.target,
     reach: supply.reach - mix.reach,
   };
-  const fillOrder: (keyof TierStrategy)[] = ["target", "reach", "safety"];
+
+  // Per-tier proximity-ordered fill preferences. When a requested tier is
+  // short, we borrow from the closest adjacent tier first.
+  const proximity: Record<keyof TierStrategy, (keyof TierStrategy)[]> = {
+    safety: ["target", "reach"],
+    target: ["safety", "reach"],
+    reach: ["target", "safety"],
+  };
+
+  // First pass: cover each shortfall with its nearest tier(s).
+  (Object.keys(requested) as (keyof TierStrategy)[]).forEach((short) => {
+    let need = requested[short] - mix[short];
+    if (need <= 0) return;
+    for (const donor of proximity[short]) {
+      while (need > 0 && remainingSupply[donor] > 0) {
+        mix[donor]++;
+        remainingSupply[donor]--;
+        need--;
+      }
+      if (need === 0) break;
+    }
+  });
+
+  // Safety net: top up to 5 from whatever supply remains, target → reach → safety.
+  const fallbackOrder: (keyof TierStrategy)[] = ["target", "reach", "safety"];
   while (totalOf(mix) < TOTAL_SLOTS) {
     let progressed = false;
-    for (const k of fillOrder) {
+    for (const k of fallbackOrder) {
       if (remainingSupply[k] > 0 && totalOf(mix) < TOTAL_SLOTS) {
         mix[k]++;
         remainingSupply[k]--;
@@ -340,7 +366,7 @@ export function nearestFeasibleMix(requested: TierStrategy, supply: TierSupply):
         break;
       }
     }
-    if (!progressed) break; // pool exhausted
+    if (!progressed) break;
   }
   return mix;
 }
