@@ -719,6 +719,9 @@ const ResultsPanel = ({
   onNewSearch,
   onAskFollowUp,
   onReachTip,
+  profileCompleteness,
+  extracurriculars,
+  onSaveExtracurriculars,
 }: Props) => {
   const [compareOpen, setCompareOpen] = useState(false);
 
