@@ -165,7 +165,7 @@ type MajorSalary = {
 };
 
 async function getMajorSalary(
-  supabaseClient: ReturnType<typeof createClient>,
+  supabaseClient: any,
   unitid: number,
   fieldOfStudy: string,
 ): Promise<MajorSalary | null> {
@@ -650,7 +650,7 @@ function calculateCostByNationality(input: any) {
 
 async function rankAndRecommend(
   input: any,
-  supabaseClient: ReturnType<typeof createClient> | null,
+  supabaseClient: any,
   fieldOfStudy: string | null,
 ) {
   const cands: any[] = input.candidates ?? [];
@@ -830,7 +830,7 @@ async function runTool(
   name: string,
   input: any,
   scorecardKey: string,
-  supabaseClient: ReturnType<typeof createClient> | null,
+  supabaseClient: any,
   fieldOfStudy: string | null,
 ) {
   switch (name) {
