@@ -98,6 +98,60 @@ export function strategySummary(s: TierStrategy): string {
   return `${s.safety} Safety · ${s.target} Target · ${s.reach} Reach`;
 }
 
+// ─────────────────────────────────────────────────────────────────────
+// Shared ranking comparator (Vibe → ROI → Net price)
+// ─────────────────────────────────────────────────────────────────────
+// Fields used (all optional on the candidate type):
+//   score                  — Vibe Score (primary, descending)
+//   roi_score              — ROI Score (tiebreaker, descending). If absent
+//                            we fall back to median_earnings_10yr / cost.
+//   estimated_annual_cost  — Net price (final tiebreaker, ascending)
+type RankableSchool = {
+  score?: number;
+  roi_score?: number;
+  median_earnings_10yr?: number;
+  estimated_annual_cost?: number;
+};
+
+const RANK_EPS = 1e-6;
+
+const roiOf = (s: RankableSchool): number => {
+  if (typeof s.roi_score === "number") return s.roi_score;
+  const earn = s.median_earnings_10yr;
+  const cost = s.estimated_annual_cost;
+  if (!earn || !cost || cost <= 0) return -Infinity;
+  return (earn / (cost * 4)) * 10;
+};
+
+const netPriceOf = (s: RankableSchool): number =>
+  typeof s.estimated_annual_cost === "number" ? s.estimated_annual_cost : Infinity;
+
+/**
+ * Deterministic comparator: Vibe Score desc → ROI Score desc → Net price asc.
+ * Exported so every ranking surface (rebucket, selectTopFive, pipeline)
+ * uses the same tiebreak logic.
+ */
+export function compareSchoolsByRank<T extends RankableSchool>(a: T, b: T): number {
+  const sa = a.score ?? 0;
+  const sb = b.score ?? 0;
+  if (Math.abs(sa - sb) > RANK_EPS) return sb - sa;
+  const ra = roiOf(a);
+  const rb = roiOf(b);
+  if (Math.abs(ra - rb) > RANK_EPS) return rb - ra;
+  return netPriceOf(a) - netPriceOf(b);
+}
+
+/**
+ * True when two schools tie on Vibe Score (within float tolerance) but
+ * the first has a strictly higher ROI — drives the "Better ROI" badge.
+ */
+export function isBetterRoiTiebreak<T extends RankableSchool>(a: T, b: T): boolean {
+  const sa = a.score ?? 0;
+  const sb = b.score ?? 0;
+  if (Math.abs(sa - sb) > RANK_EPS) return false;
+  return roiOf(a) - roiOf(b) > RANK_EPS;
+}
+
 /**
  * Re-bucket an existing Top 5 list to match the requested tier counts.
  *
