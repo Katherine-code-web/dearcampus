@@ -307,7 +307,12 @@ const SchoolCard = ({
             {isGreatValue && (
               <span
                 title={`Costs less than 80% of your $${budget!.toLocaleString()} budget — great value`}
-                className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-300"
+                className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold border-2"
+                style={{
+                  background: "hsl(var(--mint-bg) / 0.15)",
+                  color: "hsl(168 60% 28%)",
+                  borderColor: "hsl(var(--mint-bg) / 0.5)",
+                }}
               >
                 $ value
               </span>
