@@ -18,6 +18,7 @@ import { TIPS, pickTipFor } from "@/lib/foxTips";
 
 const MatchInner = () => {
   const { profile, setProfile, restoredFromStorage } = useProfile();
+  const location = useLocation();
   const [showResults, setShowResults] = useState(false);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [resultsSheetOpen, setResultsSheetOpen] = useState(false);
