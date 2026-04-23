@@ -25,6 +25,7 @@ import GlobalTertiaryEnrollment from "@/components/match/GlobalTertiaryEnrollmen
 import NegotiationLeveragePanel from "@/components/match/NegotiationLeveragePanel";
 import FeasibilityBanner from "@/components/match/FeasibilityBanner";
 import MatchDebugPanel from "@/components/match/MatchDebugPanel";
+import ProfileCompletenessBanner from "@/components/match/ProfileCompletenessBanner";
 import type { FinalMatchResult } from "@/lib/matchPipeline";
 
 type Props = {
@@ -50,6 +51,12 @@ type Props = {
   onNewSearch?: () => void;
   onAskFollowUp?: () => void;
   onReachTip?: (school: TopFiveSchool, savings: number) => void;
+  /** Profile completeness 0-100 — drives the EC nudge banner. */
+  profileCompleteness?: number;
+  /** Current EC text (used to hide banner once filled). */
+  extracurriculars?: string;
+  /** Save EC + re-rank existing pool. */
+  onSaveExtracurriculars?: (next: string) => void;
 };
 
 const fmtMoney = (n?: number) =>
@@ -712,6 +719,9 @@ const ResultsPanel = ({
   onNewSearch,
   onAskFollowUp,
   onReachTip,
+  profileCompleteness,
+  extracurriculars,
+  onSaveExtracurriculars,
 }: Props) => {
   const [compareOpen, setCompareOpen] = useState(false);
 
@@ -790,6 +800,13 @@ const ResultsPanel = ({
               onUseNearest={(mix) => onUseNearestMix?.(mix)}
               onEditStrategy={() => onEditStrategy?.()}
               onBroadenPool={() => onBroadenPool?.()}
+            />
+          )}
+          {typeof profileCompleteness === "number" && onSaveExtracurriculars && (
+            <ProfileCompletenessBanner
+              overall={profileCompleteness}
+              extracurriculars={extracurriculars ?? ""}
+              onSave={onSaveExtracurriculars}
             />
           )}
         </div>

@@ -15,6 +15,7 @@ import { Menu, Trophy, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRigh
 import { useAgentChat, type TopFiveSchool } from "@/hooks/useAgentChat";
 import { rebucketByStrategy, strategySummary, type TierStrategy } from "@/lib/strategy";
 import { TIPS, pickTipFor } from "@/lib/foxTips";
+import { computeStrength } from "@/lib/profileStrength";
 
 const MatchInner = () => {
   const { profile, setProfile, restoredFromStorage } = useProfile();
@@ -40,8 +41,22 @@ const MatchInner = () => {
     pushAssistantTip,
     pushTip,
     resetSearch,
+    reapplyStrategy,
     restoredFromStorage: chatRestored,
   } = useAgentChat();
+
+  const profileCompleteness = useMemo(() => computeStrength(profile).overall, [profile]);
+
+  const handleSaveExtracurriculars = (next: string) => {
+    setProfile((p) => ({ ...p, extracurriculars: next }));
+    // Re-rank against the existing pool so the Top 5 visibly refreshes.
+    const result = reapplyStrategy(profile.tierStrategy, { ...profile, extracurriculars: next });
+    if (result) {
+      toast.success("🦊 Got it! Refreshed your Top 5 with that extra context 🎉");
+    } else {
+      toast.success("🦊 Saved! Your next match will use these activities.");
+    }
+  };
 
   // One-time welcome-back toast when profile was restored.
   const welcomedRef = useRef(false);
@@ -83,8 +98,9 @@ const MatchInner = () => {
       hasResults: !!(topFive && topFive.length > 0),
       remaining: maxRequests - requestCount,
       messageCount: messages.length,
+      profileCompleteness,
     }),
-    [profile, topFive, requestCount, maxRequests, messages.length],
+    [profile, topFive, requestCount, maxRequests, messages.length, profileCompleteness],
   );
 
   // Track which tips have already fired in THIS render lifetime so we don't
@@ -270,6 +286,9 @@ const MatchInner = () => {
                   onNewSearch={handleNewSearch}
                   onAskFollowUp={handleAskFollowUp}
                   onReachTip={handleReachTip}
+                  profileCompleteness={profileCompleteness}
+                  extracurriculars={profile.extracurriculars}
+                  onSaveExtracurriculars={handleSaveExtracurriculars}
                 />
               </SheetContent>
             </Sheet>
@@ -397,6 +416,9 @@ const MatchInner = () => {
                     onNewSearch={handleNewSearch}
                     onAskFollowUp={handleAskFollowUp}
                     onReachTip={handleReachTip}
+                    profileCompleteness={profileCompleteness}
+                    extracurriculars={profile.extracurriculars}
+                    onSaveExtracurriculars={handleSaveExtracurriculars}
                   />
                 ) : (
                   <div className="p-6 text-sm text-muted-foreground">
