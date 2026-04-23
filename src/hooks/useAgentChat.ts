@@ -18,6 +18,16 @@ import {
   saveTipsFired,
   clearSearchSession,
 } from "@/services/storage";
+import {
+  emitEvent,
+  getActiveCalibration,
+  getOrAssignArm,
+  hashSchoolId,
+  initCalibration,
+  newRequestId,
+  type MajorBucket,
+  type UserSegment,
+} from "@/lib/calibration";
 
 export type ToolEvent = {
   id: string;
