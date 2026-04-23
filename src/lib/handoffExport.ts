@@ -166,7 +166,17 @@ export const downloadHandoffPdf = (pack: HandoffPack) => {
       ensureSpace(20);
       doc.setFont("helvetica", "bold");
       doc.setFontSize(11);
-      const tierLabel = s.tier ? ` — ${s.tier.toUpperCase()}` : "";
+      const normalizeTier = (t: unknown): string => {
+        if (!t) return "";
+        if (Array.isArray(t)) return t.map(normalizeTier).filter(Boolean).join(", ");
+        if (typeof t === "object") {
+          const obj = t as { label?: unknown; name?: unknown };
+          return String(obj.label ?? obj.name ?? "");
+        }
+        return String(t);
+      };
+      const tierStr = normalizeTier(s.tier);
+      const tierLabel = tierStr ? ` — ${tierStr.toUpperCase()}` : "";
       doc.text(`${i + 1}. ${s.name}${tierLabel}`, margin, y);
       y += 14;
       doc.setFont("helvetica", "normal");
