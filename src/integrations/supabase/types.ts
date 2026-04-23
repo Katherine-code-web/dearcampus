@@ -14,6 +14,39 @@ export type Database = {
   }
   public: {
     Tables: {
+      calibration_config: {
+        Row: {
+          arm: string
+          created_at: string
+          id: string
+          is_active: boolean
+          notes: string | null
+          params: Json
+          updated_at: string
+          version: string
+        }
+        Insert: {
+          arm?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          notes?: string | null
+          params: Json
+          updated_at?: string
+          version: string
+        }
+        Update: {
+          arm?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean
+          notes?: string | null
+          params?: Json
+          updated_at?: string
+          version?: string
+        }
+        Relationships: []
+      }
       field_of_study: {
         Row: {
           cip_code: string
@@ -44,6 +77,36 @@ export type Database = {
           grad_count?: number | null
           school_name?: string | null
           unitid?: number
+        }
+        Relationships: []
+      }
+      match_events: {
+        Row: {
+          config_version: string | null
+          created_at: string
+          event_type: string
+          experiment_arm: string
+          id: string
+          payload: Json
+          request_id: string
+        }
+        Insert: {
+          config_version?: string | null
+          created_at?: string
+          event_type: string
+          experiment_arm?: string
+          id?: string
+          payload?: Json
+          request_id: string
+        }
+        Update: {
+          config_version?: string | null
+          created_at?: string
+          event_type?: string
+          experiment_arm?: string
+          id?: string
+          payload?: Json
+          request_id?: string
         }
         Relationships: []
       }
