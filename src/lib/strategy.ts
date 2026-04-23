@@ -315,7 +315,7 @@ export function selectTopFive<
     else if (cat === "Reach") buckets.reach.push(s);
   }
   (Object.keys(buckets) as (keyof TierStrategy)[]).forEach((k) =>
-    buckets[k].sort((a, b) => (b.score ?? 0) - (a.score ?? 0)),
+    buckets[k].sort(compareSchoolsByRank),
   );
 
   // 4. exact-quota pick
