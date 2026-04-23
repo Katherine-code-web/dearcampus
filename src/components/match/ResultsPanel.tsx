@@ -260,6 +260,8 @@ const SchoolCard = ({
   const ap = school.admission_probability;
   const aBadge = admitBadge(ap);
   const cost = school.estimated_annual_cost;
+  const isGreatValue =
+    !!budget && budget > 0 && typeof cost === "number" && cost > 0 && cost < budget * 0.8;
   // School-specific scholarships only
   const schoolScholarships = filterSchoolScholarships(school.school_name, school.eligible_scholarships);
   const aidEstimate = schoolScholarships.length
