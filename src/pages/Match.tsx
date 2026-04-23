@@ -286,6 +286,9 @@ const MatchInner = () => {
                   onNewSearch={handleNewSearch}
                   onAskFollowUp={handleAskFollowUp}
                   onReachTip={handleReachTip}
+                  profileCompleteness={profileCompleteness}
+                  extracurriculars={profile.extracurriculars}
+                  onSaveExtracurriculars={handleSaveExtracurriculars}
                 />
               </SheetContent>
             </Sheet>
@@ -413,6 +416,9 @@ const MatchInner = () => {
                     onNewSearch={handleNewSearch}
                     onAskFollowUp={handleAskFollowUp}
                     onReachTip={handleReachTip}
+                    profileCompleteness={profileCompleteness}
+                    extracurriculars={profile.extracurriculars}
+                    onSaveExtracurriculars={handleSaveExtracurriculars}
                   />
                 ) : (
                   <div className="p-6 text-sm text-muted-foreground">
