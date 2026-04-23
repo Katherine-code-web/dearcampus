@@ -670,6 +670,7 @@ const ResultsPanel = ({
   finalMatch,
   strategy,
   field,
+  budget,
   onApplyStrategy,
   onUseNearestMix,
   onEditStrategy,
@@ -763,6 +764,7 @@ const ResultsPanel = ({
               school={s}
               index={i}
               field={field}
+              budget={budget}
               onCompare={() => setCompareOpen(true)}
               onReachTip={onReachTip}
             />
