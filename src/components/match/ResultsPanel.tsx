@@ -302,7 +302,17 @@ const SchoolCard = ({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-extrabold text-coral">#{index + 1} pick</div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="text-xs font-extrabold text-coral">#{index + 1} pick</div>
+            {isGreatValue && (
+              <span
+                title={`Costs less than 80% of your $${budget!.toLocaleString()} budget — great value`}
+                className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold bg-emerald-100 text-emerald-700 border border-emerald-300"
+              >
+                $ value
+              </span>
+            )}
+          </div>
           <h3 className="font-display text-base text-navy leading-tight truncate">{school.school_name}</h3>
           {location && (
             <p className="text-xs text-muted-foreground font-semibold">📍 {location}</p>
