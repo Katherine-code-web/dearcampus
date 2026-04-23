@@ -6,7 +6,8 @@ import ProfileSidebar from "@/components/match/ProfileSidebar";
 import ChatPanel from "@/components/match/ChatPanel";
 import ResultsPanel from "@/components/match/ResultsPanel";
 import AuditPanel from "@/components/match/AuditPanel";
-import { ProfileProvider, useProfile } from "@/context/ProfileContext";
+import { useProfile, composeProfileMessage } from "@/context/ProfileContext";
+import { useLocation } from "react-router-dom";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -17,6 +18,7 @@ import { TIPS, pickTipFor } from "@/lib/foxTips";
 
 const MatchInner = () => {
   const { profile, setProfile, restoredFromStorage } = useProfile();
+  const location = useLocation();
   const [showResults, setShowResults] = useState(false);
   const [profileSheetOpen, setProfileSheetOpen] = useState(false);
   const [resultsSheetOpen, setResultsSheetOpen] = useState(false);
@@ -55,6 +57,24 @@ const MatchInner = () => {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [restoredFromStorage, chatRestored]);
+
+  // Auto-trigger Fox Advisor when arriving from the homepage onboarding flow.
+  // We require: location.state.autostart === true, a non-empty profile,
+  // no streaming in flight, and that we haven't already auto-fired this mount.
+  const autostartedRef = useRef(false);
+  useEffect(() => {
+    const flag = (location.state as { autostart?: boolean } | null)?.autostart;
+    if (!flag || autostartedRef.current) return;
+    if (!profile.nationality || !profile.field) return;
+    if (isStreaming) return;
+    autostartedRef.current = true;
+    // Strip the flag so a refresh / back-nav doesn't re-fire.
+    window.history.replaceState({}, "");
+    const msg = composeProfileMessage(profile);
+    sendMessage(msg, profile);
+    toast.success("🦊 Fox is on it — finding your Top 5!");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.state, profile.nationality, profile.field, isStreaming]);
 
   /* ───── Tip engine — fires free Fox tips based on UI state ───── */
   const tipCtx = useMemo(
@@ -411,10 +431,6 @@ const MatchInner = () => {
   );
 };
 
-const Match = () => (
-  <ProfileProvider>
-    <MatchInner />
-  </ProfileProvider>
-);
+const Match = () => <MatchInner />;
 
 export default Match;

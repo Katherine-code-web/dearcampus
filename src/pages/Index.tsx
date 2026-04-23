@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import Navbar from "@/components/Navbar";
 import Mascot from "@/components/Mascot";
 import Footer from "@/components/Footer";
 import StatsBar from "@/components/StatsBar";
+import OnboardingFlow from "@/components/OnboardingFlow";
 import cheetahImg from "@/assets/chibi-cheetah.png";
 import foxImg from "@/assets/chibi-fox.png";
 import bunnyImg from "@/assets/chibi-bunny.png";
@@ -40,6 +42,7 @@ const heroAnimals = [
 ];
 
 const Index = () => {
+  const [flowOpen, setFlowOpen] = useState(false);
   const scrollToFeatures = () => {
     document.getElementById("how-it-works")?.scrollIntoView({ behavior: "smooth" });
   };
@@ -93,19 +96,20 @@ const Index = () => {
             </div>
           </div>
 
-          {/* Search-style CTA */}
-          <div className="mt-8 max-w-xl mx-auto">
+          {/* Primary CTA — opens the structured onboarding flow */}
+          <div className="mt-8 max-w-xl mx-auto flex flex-col items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setFlowOpen(true)}
+              className="bg-coral text-white font-extrabold text-lg px-8 py-4 rounded-full shadow-glow hover:scale-[1.03] transition-transform"
+            >
+              Start My Journey →
+            </button>
             <Link
               to="/match"
-              className="flex items-center gap-3 bg-white rounded-full pl-5 pr-2 py-2 shadow-bubbly hover:scale-[1.02] transition-transform"
+              className="text-white/85 text-sm font-semibold underline underline-offset-4 decoration-white/40 hover:text-white transition"
             >
-              <span className="text-2xl">🔍</span>
-              <span className="flex-1 text-left text-navy/60 font-semibold truncate">
-                Tell me about yourself…
-              </span>
-              <span className="bg-coral text-white font-extrabold px-5 py-3 rounded-full shadow-glow">
-                Start →
-              </span>
+              Already know what you want? Chat directly →
             </Link>
           </div>
 
@@ -154,6 +158,7 @@ const Index = () => {
 
       <Footer />
       <Mascot />
+      <OnboardingFlow open={flowOpen} onClose={() => setFlowOpen(false)} />
     </div>
   );
 };
