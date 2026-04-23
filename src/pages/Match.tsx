@@ -10,7 +10,7 @@ import { ProfileProvider, useProfile } from "@/context/ProfileContext";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Menu, Trophy, PanelLeftClose, PanelLeftOpen, Sparkles } from "lucide-react";
+import { Menu, Trophy, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Sparkles } from "lucide-react";
 import { useAgentChat, type TopFiveSchool } from "@/hooks/useAgentChat";
 import { rebucketByStrategy, strategySummary, type TierStrategy } from "@/lib/strategy";
 import { TIPS, pickTipFor } from "@/lib/foxTips";
@@ -23,6 +23,7 @@ const MatchInner = () => {
   const [auditSheetOpen, setAuditSheetOpen] = useState(false);
   const [rightTab, setRightTab] = useState<"results" | "audit">("results");
   const [profileCollapsed, setProfileCollapsed] = useState(false);
+  const [rightCollapsed, setRightCollapsed] = useState(false);
   const {
     messages,
     isStreaming,
@@ -259,9 +260,7 @@ const MatchInner = () => {
       <div
         className="flex-1 hidden md:grid overflow-hidden pt-16"
         style={{
-          gridTemplateColumns: profileCollapsed
-            ? "48px 1fr 380px"
-            : "300px 1fr 380px",
+          gridTemplateColumns: `${profileCollapsed ? "48px" : "300px"} 1fr ${rightCollapsed ? "48px" : "380px"}`,
         }}
       >
         {profileCollapsed ? (
@@ -317,48 +316,78 @@ const MatchInner = () => {
             onClearChat={handleClearChat}
           />
         </section>
-        <aside className="overflow-hidden border-l border-border bg-card">
-          <Tabs
-            value={rightTab}
-            onValueChange={(v) => setRightTab(v as "results" | "audit")}
-            className="h-full flex flex-col"
-          >
-            <TabsList className="grid grid-cols-2 mx-3 mt-3">
-              <TabsTrigger value="results" disabled={!showResults}>
-                <Trophy className="h-4 w-4 mr-1.5" /> Top 5
-              </TabsTrigger>
-              <TabsTrigger value="audit">
-                <Sparkles className="h-4 w-4 mr-1.5" /> AI Audit
-              </TabsTrigger>
-            </TabsList>
-            <TabsContent value="results" className="flex-1 overflow-hidden mt-2 data-[state=inactive]:hidden">
-              {showResults ? (
-                <ResultsPanel
-                  topFive={topFive}
-                  candidatePool={originalTopFive}
-                  finalMatch={finalMatch}
-                  strategy={profile.tierStrategy}
-                  field={profile.field}
-                  onApplyStrategy={handleApplyStrategy}
-                  onUseNearestMix={handleUseNearestMix}
-                  onEditStrategy={handleEditStrategy}
-                  onBroadenPool={handleBroadenPool}
-                  onClose={() => setShowResults(false)}
-                  onNewSearch={handleNewSearch}
-                  onAskFollowUp={handleAskFollowUp}
-                  onReachTip={handleReachTip}
-                />
-              ) : (
-                <div className="p-6 text-sm text-muted-foreground">
-                  Generate your Top 5 to see results here.
-                </div>
-              )}
-            </TabsContent>
-            <TabsContent value="audit" className="flex-1 overflow-hidden mt-2 data-[state=inactive]:hidden">
-              <AuditPanel topFive={topFive} />
-            </TabsContent>
-          </Tabs>
-        </aside>
+        {rightCollapsed ? (
+          <aside className="border-l border-border bg-card flex flex-col items-center py-4 gap-3 shadow-card">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setRightCollapsed(false)}
+              title="Expand results"
+              aria-label="Expand results"
+            >
+              <PanelRightOpen className="h-5 w-5" />
+            </Button>
+            <span
+              className="text-xs font-semibold text-muted-foreground tracking-wider"
+              style={{ writingMode: "vertical-rl" }}
+            >
+              🏆 Top 5 / Audit
+            </span>
+          </aside>
+        ) : (
+          <aside className="overflow-hidden border-l border-border bg-card relative">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setRightCollapsed(true)}
+              className="absolute top-3 right-2 z-10 h-7 w-7"
+              title="Collapse results"
+              aria-label="Collapse results"
+            >
+              <PanelRightClose className="h-4 w-4" />
+            </Button>
+            <Tabs
+              value={rightTab}
+              onValueChange={(v) => setRightTab(v as "results" | "audit")}
+              className="h-full flex flex-col"
+            >
+              <TabsList className="grid grid-cols-2 mx-3 mt-3 mr-10">
+                <TabsTrigger value="results" disabled={!showResults}>
+                  <Trophy className="h-4 w-4 mr-1.5" /> Top 5
+                </TabsTrigger>
+                <TabsTrigger value="audit">
+                  <Sparkles className="h-4 w-4 mr-1.5" /> AI Audit
+                </TabsTrigger>
+              </TabsList>
+              <TabsContent value="results" className="flex-1 overflow-hidden mt-2 data-[state=inactive]:hidden">
+                {showResults ? (
+                  <ResultsPanel
+                    topFive={topFive}
+                    candidatePool={originalTopFive}
+                    finalMatch={finalMatch}
+                    strategy={profile.tierStrategy}
+                    field={profile.field}
+                    onApplyStrategy={handleApplyStrategy}
+                    onUseNearestMix={handleUseNearestMix}
+                    onEditStrategy={handleEditStrategy}
+                    onBroadenPool={handleBroadenPool}
+                    onClose={() => setShowResults(false)}
+                    onNewSearch={handleNewSearch}
+                    onAskFollowUp={handleAskFollowUp}
+                    onReachTip={handleReachTip}
+                  />
+                ) : (
+                  <div className="p-6 text-sm text-muted-foreground">
+                    Generate your Top 5 to see results here.
+                  </div>
+                )}
+              </TabsContent>
+              <TabsContent value="audit" className="flex-1 overflow-hidden mt-2 data-[state=inactive]:hidden">
+                <AuditPanel topFive={topFive} />
+              </TabsContent>
+            </Tabs>
+          </aside>
+        )}
       </div>
 
       {/* Mobile chat (always visible) */}
