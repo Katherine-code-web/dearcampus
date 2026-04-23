@@ -715,6 +715,17 @@ const ResultsPanel = ({
       )
     : { safety: 0, target: 0, reach: 0 };
 
+  /**
+   * For each school, true iff it ties any other school in the Top 5 on
+   * Vibe Score AND has strictly higher ROI than at least one of those ties.
+   * Powers the "📈 Better ROI" badge — the badge appears on the school
+   * that wins the tiebreak.
+   */
+  const betterRoiFlags: boolean[] = topFive
+    ? topFive.map((s, i) =>
+        topFive.some((other, j) => i !== j && isBetterRoiTiebreak(s, other)),
+      )
+    : [];
   return (
     <div className="h-full flex flex-col bg-white border-l-2 border-navy/10 animate-fade-in">
       <div className="p-5 flex items-center justify-between bg-[hsl(var(--mint-bg))]">
