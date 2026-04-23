@@ -44,24 +44,21 @@ export type MatchSchool = {
 };
 
 export type FinalMatchResult<T extends MatchSchool = MatchSchool> = {
-  /** Authoritative array. ALWAYS length === 5 when `complete` is true. */
   finalTop5: T[];
-  /** What the user asked for. */
   requestedMix: TierStrategy;
-  /** What was actually delivered (derived from finalTop5). */
   actualMix: TierStrategy;
-  /** True when actual === requested AND no duplicates AND length === 5. */
   feasible: boolean;
-  /** True when finalTop5.length === 5. False only if the pool itself is < 5. */
   complete: boolean;
-  /** Short, user-facing warning when feasible === false. */
   warning?: string;
-  /** Computed nearest feasible mix when the request can't be met. */
+  /** Set when the budget filter removed schools and the remaining pool is < 5. */
+  budgetNotice?: string;
   nearestFeasible: TierStrategy;
-  /** Dev/debug payload — show in the runtime diagnostics panel. */
   debug: {
     poolSize: number;
     poolDeduped: number;
+    poolAfterBudget: number;
+    budgetApplied: number | null;
+    budgetExcludedCount: number;
     byTierCounts: TierSupply;
     selectedIds: (number | string)[];
     fallbackApplied: boolean;
@@ -71,6 +68,30 @@ export type FinalMatchResult<T extends MatchSchool = MatchSchool> = {
     tierBreakdowns: TierBreakdown[];
   };
 };
+
+/**
+ * Hard budget filter: removes any school whose annual cost strictly exceeds
+ * the user's annual budget. Schools with no cost data are kept (we can't
+ * exclude what we can't measure). Returns the filtered array + a count of
+ * how many were excluded.
+ */
+export function applyBudgetFilter<T extends MatchSchool>(
+  pool: T[],
+  budget?: number,
+): { kept: T[]; excluded: number } {
+  if (!budget || budget <= 0) return { kept: pool, excluded: 0 };
+  let excluded = 0;
+  const kept = pool.filter((s) => {
+    const cost = (s as { estimated_annual_cost?: number }).estimated_annual_cost;
+    if (typeof cost !== "number" || !Number.isFinite(cost)) return true;
+    if (cost > budget) {
+      excluded++;
+      return false;
+    }
+    return true;
+  });
+  return { kept, excluded };
+}
 
 /**
  * Build the canonical FinalMatchResult from a candidate pool + requested mix.
