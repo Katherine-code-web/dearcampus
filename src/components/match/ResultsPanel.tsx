@@ -805,6 +805,7 @@ const ResultsPanel = ({
               index={i}
               field={field}
               budget={budget}
+              betterRoi={betterRoiFlags[i]}
               onCompare={() => setCompareOpen(true)}
               onReachTip={onReachTip}
             />
