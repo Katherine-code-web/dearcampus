@@ -320,6 +320,19 @@ const SchoolCard = ({
                 $ value
               </span>
             )}
+            {betterRoi && (
+              <span
+                title="Tied with another school on Vibe Score — ranks higher because of stronger ROI"
+                className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold border-2"
+                style={{
+                  background: "hsl(var(--gold) / 0.18)",
+                  color: "hsl(36 90% 30%)",
+                  borderColor: "hsl(var(--gold) / 0.55)",
+                }}
+              >
+                📈 Better ROI
+              </span>
+            )}
           </div>
           <h3 className="font-display text-base text-navy leading-tight truncate">{school.school_name}</h3>
           {location && (
