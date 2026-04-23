@@ -20,7 +20,7 @@ import {
 } from "@/lib/schoolHelpers";
 import type { MajorSalary, TopFiveSchool } from "@/hooks/useAgentChat";
 import type { TierStrategy } from "@/lib/strategy";
-import { explainTier, validateTopFive } from "@/lib/strategy";
+import { explainTier, isBetterRoiTiebreak, validateTopFive } from "@/lib/strategy";
 import GlobalTertiaryEnrollment from "@/components/match/GlobalTertiaryEnrollment";
 import NegotiationLeveragePanel from "@/components/match/NegotiationLeveragePanel";
 import FeasibilityBanner from "@/components/match/FeasibilityBanner";
