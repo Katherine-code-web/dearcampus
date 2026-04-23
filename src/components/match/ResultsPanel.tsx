@@ -802,6 +802,13 @@ const ResultsPanel = ({
               onBroadenPool={() => onBroadenPool?.()}
             />
           )}
+          {typeof profileCompleteness === "number" && onSaveExtracurriculars && (
+            <ProfileCompletenessBanner
+              overall={profileCompleteness}
+              extracurriculars={extracurriculars ?? ""}
+              onSave={onSaveExtracurriculars}
+            />
+          )}
         </div>
       )}
 
