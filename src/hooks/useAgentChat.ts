@@ -536,6 +536,8 @@ export const useAgentChat = () => {
               field: profile.field,
             }
           : undefined,
+        undefined,
+        profile?.budget,
       );
       setFinalMatch(result);
       setTopFive(result.finalTop5);
