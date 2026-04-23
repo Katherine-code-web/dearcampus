@@ -259,13 +259,17 @@ export function strategyToString(s: TierStrategy): string {
  */
 export function summarizeFinalTop5<T extends MatchSchool>(result: FinalMatchResult<T>): string {
   const { finalTop5, actualMix, requestedMix, feasible, warning } = result;
+  const intro = `🦊 Based on your profile, I've updated your **Top 5 panel on the right** with your best matches.`;
   const header = feasible
-    ? `🎓 Your Top 5 (${strategyToString(actualMix)} — matches your strategy):`
-    : `🎓 Your Top 5 (${strategyToString(actualMix)} — requested ${strategyToString(requestedMix)}):`;
+    ? `🎓 Here's a summary (${strategyToString(actualMix)} — matches your strategy):`
+    : `🎓 Here's a summary (${strategyToString(actualMix)} — requested ${strategyToString(requestedMix)}):`;
   const lines = finalTop5.map((s, i) => {
     const cat = s.admission_category ?? "—";
     const score = typeof s.score === "number" ? ` · ${s.score.toFixed(1)}/10` : "";
     return `${i + 1}. ${s.school_name} (${cat}${score})`;
   });
-  return [header, ...lines, warning ? `\n⚠️ ${warning}` : ""].filter(Boolean).join("\n");
+  const footer = `\n💬 Ask me follow-ups (e.g. "find more business schools") to explore — your Top 5 panel only changes when you re-run the match.`;
+  return [intro, "", header, ...lines, warning ? `\n⚠️ ${warning}` : "", footer]
+    .filter((l) => l !== undefined && l !== null)
+    .join("\n");
 }
