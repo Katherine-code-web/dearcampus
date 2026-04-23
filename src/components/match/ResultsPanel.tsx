@@ -20,7 +20,7 @@ import {
 } from "@/lib/schoolHelpers";
 import type { MajorSalary, TopFiveSchool } from "@/hooks/useAgentChat";
 import type { TierStrategy } from "@/lib/strategy";
-import { explainTier, validateTopFive } from "@/lib/strategy";
+import { explainTier, isBetterRoiTiebreak, validateTopFive } from "@/lib/strategy";
 import GlobalTertiaryEnrollment from "@/components/match/GlobalTertiaryEnrollment";
 import NegotiationLeveragePanel from "@/components/match/NegotiationLeveragePanel";
 import FeasibilityBanner from "@/components/match/FeasibilityBanner";
@@ -235,6 +235,7 @@ const SchoolCard = ({
   index,
   field,
   budget,
+  betterRoi,
   onCompare,
   onReachTip,
 }: {
@@ -242,6 +243,8 @@ const SchoolCard = ({
   index: number;
   field?: string;
   budget?: number;
+  /** True when this school ties with a neighbour on Vibe Score but has a higher ROI. */
+  betterRoi?: boolean;
   onCompare: () => void;
   onReachTip?: (school: TopFiveSchool, savings: number) => void;
 }) => {
@@ -315,6 +318,19 @@ const SchoolCard = ({
                 }}
               >
                 $ value
+              </span>
+            )}
+            {betterRoi && (
+              <span
+                title="Tied with another school on Vibe Score — ranks higher because of stronger ROI"
+                className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold border-2"
+                style={{
+                  background: "hsl(var(--gold) / 0.18)",
+                  color: "hsl(36 90% 30%)",
+                  borderColor: "hsl(var(--gold) / 0.55)",
+                }}
+              >
+                📈 Better ROI
               </span>
             )}
           </div>
@@ -575,12 +591,29 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
   const renderCell = (rowKey: string, s: TopFiveSchool, i: number) => {
     switch (rowKey) {
       case "category": return <CategoryStamp cat={s.admission_category} school={s} />;
-      case "score":
+      case "score": {
+        const tiedHigherRoi = schools.some((other, j) => j !== i && isBetterRoiTiebreak(s, other));
         return (
-          <span className="font-extrabold" style={{ color: "hsl(var(--coral))" }}>
-            {(s.score ?? 0).toFixed(1)}/10
-          </span>
+          <div className="flex flex-col items-center gap-1">
+            <span className="font-extrabold" style={{ color: "hsl(var(--coral))" }}>
+              {(s.score ?? 0).toFixed(1)}/10
+            </span>
+            {tiedHigherRoi && (
+              <span
+                title="Ties on Vibe Score — ranks higher because of stronger ROI"
+                className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-extrabold border"
+                style={{
+                  background: "hsl(var(--gold) / 0.18)",
+                  color: "hsl(36 90% 30%)",
+                  borderColor: "hsl(var(--gold) / 0.55)",
+                }}
+              >
+                📈 Better ROI
+              </span>
+            )}
+          </div>
         );
+      }
       case "cost": return <span style={{ fontWeight: i === bestCost ? 800 : 600 }}>{fmtMoney(s.estimated_annual_cost)}</span>;
       case "earn": return <span style={{ fontWeight: i === bestEarn ? 800 : 600 }}>{fmtMoney(s.median_earnings_10yr)}</span>;
       case "grad": return <span style={{ fontWeight: i === bestGrad ? 800 : 600 }}>{fmtPct(s.completion_rate)}</span>;
@@ -699,6 +732,17 @@ const ResultsPanel = ({
       )
     : { safety: 0, target: 0, reach: 0 };
 
+  /**
+   * For each school, true iff it ties any other school in the Top 5 on
+   * Vibe Score AND has strictly higher ROI than at least one of those ties.
+   * Powers the "📈 Better ROI" badge — the badge appears on the school
+   * that wins the tiebreak.
+   */
+  const betterRoiFlags: boolean[] = topFive
+    ? topFive.map((s, i) =>
+        topFive.some((other, j) => i !== j && isBetterRoiTiebreak(s, other)),
+      )
+    : [];
   return (
     <div className="h-full flex flex-col bg-white border-l-2 border-navy/10 animate-fade-in">
       <div className="p-5 flex items-center justify-between bg-[hsl(var(--mint-bg))]">
@@ -778,6 +822,7 @@ const ResultsPanel = ({
               index={i}
               field={field}
               budget={budget}
+              betterRoi={betterRoiFlags[i]}
               onCompare={() => setCompareOpen(true)}
               onReachTip={onReachTip}
             />
