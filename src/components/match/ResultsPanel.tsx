@@ -235,6 +235,7 @@ const SchoolCard = ({
   index,
   field,
   budget,
+  betterRoi,
   onCompare,
   onReachTip,
 }: {
@@ -242,6 +243,8 @@ const SchoolCard = ({
   index: number;
   field?: string;
   budget?: number;
+  /** True when this school ties with a neighbour on Vibe Score but has a higher ROI. */
+  betterRoi?: boolean;
   onCompare: () => void;
   onReachTip?: (school: TopFiveSchool, savings: number) => void;
 }) => {
