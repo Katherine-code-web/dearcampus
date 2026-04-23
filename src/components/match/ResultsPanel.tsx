@@ -36,6 +36,9 @@ type Props = {
   finalMatch?: FinalMatchResult<TopFiveSchool> | null;
   strategy?: TierStrategy;
   field?: string;
+  /** User's annual budget — drives the "great value" badge and the
+   *  budget-shortfall notice. */
+  budget?: number;
   onApplyStrategy?: () => void;
   /** Recovery: apply a relaxed but feasible mix and re-rank. */
   onUseNearestMix?: (mix: TierStrategy) => void;
@@ -231,12 +234,14 @@ const SchoolCard = ({
   school,
   index,
   field,
+  budget,
   onCompare,
   onReachTip,
 }: {
   school: TopFiveSchool;
   index: number;
   field?: string;
+  budget?: number;
   onCompare: () => void;
   onReachTip?: (school: TopFiveSchool, savings: number) => void;
 }) => {
@@ -255,6 +260,8 @@ const SchoolCard = ({
   const ap = school.admission_probability;
   const aBadge = admitBadge(ap);
   const cost = school.estimated_annual_cost;
+  const isGreatValue =
+    !!budget && budget > 0 && typeof cost === "number" && cost > 0 && cost < budget * 0.8;
   // School-specific scholarships only
   const schoolScholarships = filterSchoolScholarships(school.school_name, school.eligible_scholarships);
   const aidEstimate = schoolScholarships.length
@@ -295,7 +302,22 @@ const SchoolCard = ({
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
-          <div className="text-xs font-extrabold text-coral">#{index + 1} pick</div>
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <div className="text-xs font-extrabold text-coral">#{index + 1} pick</div>
+            {isGreatValue && (
+              <span
+                title={`Costs less than 80% of your $${budget!.toLocaleString()} budget — great value`}
+                className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold border-2"
+                style={{
+                  background: "hsl(var(--mint-bg) / 0.15)",
+                  color: "hsl(168 60% 28%)",
+                  borderColor: "hsl(var(--mint-bg) / 0.5)",
+                }}
+              >
+                $ value
+              </span>
+            )}
+          </div>
           <h3 className="font-display text-base text-navy leading-tight truncate">{school.school_name}</h3>
           {location && (
             <p className="text-xs text-muted-foreground font-semibold">📍 {location}</p>
@@ -648,6 +670,7 @@ const ResultsPanel = ({
   finalMatch,
   strategy,
   field,
+  budget,
   onApplyStrategy,
   onUseNearestMix,
   onEditStrategy,
@@ -729,6 +752,19 @@ const ResultsPanel = ({
       )}
 
       <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[hsl(var(--mint-soft))/40]">
+        {finalMatch?.budgetNotice && (
+          <div
+            className="rounded-2xl border-2 px-3 py-2 text-xs font-bold flex items-start gap-2"
+            style={{
+              background: "hsl(var(--gold) / 0.12)",
+              borderColor: "hsl(var(--gold) / 0.5)",
+              color: "hsl(36 90% 28%)",
+            }}
+          >
+            <span>💰</span>
+            <span>{finalMatch.budgetNotice}</span>
+          </div>
+        )}
         {finalMatch && <MatchDebugPanel result={finalMatch} />}
         <GlobalTertiaryEnrollment />
         {topFive && topFive.length > 0 && <NegotiationLeveragePanel schools={topFive} />}
@@ -741,6 +777,7 @@ const ResultsPanel = ({
               school={s}
               index={i}
               field={field}
+              budget={budget}
               onCompare={() => setCompareOpen(true)}
               onReachTip={onReachTip}
             />

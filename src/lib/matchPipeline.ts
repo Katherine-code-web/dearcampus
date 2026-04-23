@@ -44,24 +44,21 @@ export type MatchSchool = {
 };
 
 export type FinalMatchResult<T extends MatchSchool = MatchSchool> = {
-  /** Authoritative array. ALWAYS length === 5 when `complete` is true. */
   finalTop5: T[];
-  /** What the user asked for. */
   requestedMix: TierStrategy;
-  /** What was actually delivered (derived from finalTop5). */
   actualMix: TierStrategy;
-  /** True when actual === requested AND no duplicates AND length === 5. */
   feasible: boolean;
-  /** True when finalTop5.length === 5. False only if the pool itself is < 5. */
   complete: boolean;
-  /** Short, user-facing warning when feasible === false. */
   warning?: string;
-  /** Computed nearest feasible mix when the request can't be met. */
+  /** Set when the budget filter removed schools and the remaining pool is < 5. */
+  budgetNotice?: string;
   nearestFeasible: TierStrategy;
-  /** Dev/debug payload — show in the runtime diagnostics panel. */
   debug: {
     poolSize: number;
     poolDeduped: number;
+    poolAfterBudget: number;
+    budgetApplied: number | null;
+    budgetExcludedCount: number;
     byTierCounts: TierSupply;
     selectedIds: (number | string)[];
     fallbackApplied: boolean;
@@ -71,6 +68,30 @@ export type FinalMatchResult<T extends MatchSchool = MatchSchool> = {
     tierBreakdowns: TierBreakdown[];
   };
 };
+
+/**
+ * Hard budget filter: removes any school whose annual cost strictly exceeds
+ * the user's annual budget. Schools with no cost data are kept (we can't
+ * exclude what we can't measure). Returns the filtered array + a count of
+ * how many were excluded.
+ */
+export function applyBudgetFilter<T extends MatchSchool>(
+  pool: T[],
+  budget?: number,
+): { kept: T[]; excluded: number } {
+  if (!budget || budget <= 0) return { kept: pool, excluded: 0 };
+  let excluded = 0;
+  const kept = pool.filter((s) => {
+    const cost = (s as { estimated_annual_cost?: number }).estimated_annual_cost;
+    if (typeof cost !== "number" || !Number.isFinite(cost)) return true;
+    if (cost > budget) {
+      excluded++;
+      return false;
+    }
+    return true;
+  });
+  return { kept, excluded };
+}
 
 /**
  * Build the canonical FinalMatchResult from a candidate pool + requested mix.
@@ -88,6 +109,7 @@ export function buildFinalMatchResult<T extends MatchSchool>(
   requested: TierStrategy,
   profile?: ClassifierProfile,
   paramsOverride?: CalibrationParams,
+  budget?: number,
 ): FinalMatchResult<T> {
   const safePool = Array.isArray(pool) ? pool : [];
   const dedupSeen = new Set<string>();
@@ -121,37 +143,36 @@ export function buildFinalMatchResult<T extends MatchSchool>(
     deduped.push(next);
   }
 
-  const supply = countSupply(deduped);
-  const feasibility = checkFeasibility(deduped, requested);
+  // Hard budget filter — any school strictly over budget is excluded.
+  const { kept: budgetFiltered, excluded: budgetExcludedCount } = applyBudgetFilter(
+    deduped,
+    budget,
+  );
+  const budgetApplied = budget && budget > 0 ? budget : null;
 
-  // Stage D: try the exact requested mix.
-  const exactPick = selectTopFive(deduped, requested);
+  const supply = countSupply(budgetFiltered);
+  const feasibility = checkFeasibility(budgetFiltered, requested);
+
+  const exactPick = selectTopFive(budgetFiltered, requested);
 
   let finalTop5: T[];
-  let actualMixApplied: TierStrategy = requested;
   let fallbackApplied = false;
   let fallbackReason: string | null = null;
 
   if (exactPick.complete) {
     finalTop5 = exactPick.picked;
   } else if (supply.total >= TOTAL_SLOTS) {
-    // Stage E: pool is large enough overall but tier mix can't be met exactly.
-    // Auto-relax to nearestFeasibleMix and re-select. We never silently keep
-    // a wrong distribution — the UI banner will surface this.
     const nearest = nearestFeasibleMix(requested, supply);
-    const nearestPick = selectTopFive(deduped, nearest);
+    const nearestPick = selectTopFive(budgetFiltered, nearest);
     finalTop5 = nearestPick.picked;
-    actualMixApplied = nearest;
     fallbackApplied = true;
     fallbackReason = `Requested ${strategyToString(requested)} not achievable from pool — relaxed to ${strategyToString(nearest)}.`;
   } else {
-    // Pool itself is short; return whatever we could pick.
     finalTop5 = exactPick.picked;
     fallbackApplied = true;
     fallbackReason = `Pool only has ${supply.total} school(s); need ${TOTAL_SLOTS}.`;
   }
 
-  // Derive actualMix straight from finalTop5 (single source of truth).
   const actualMix: TierStrategy = { safety: 0, target: 0, reach: 0 };
   for (const s of finalTop5) {
     if (s.admission_category === "Safety") actualMix.safety++;
@@ -173,6 +194,13 @@ export function buildFinalMatchResult<T extends MatchSchool>(
     : fallbackReason ??
       `Couldn't satisfy ${strategyToString(requested)} with current filters — showing ${strategyToString(actualMix)}.`;
 
+  let budgetNotice: string | undefined;
+  if (budgetApplied && budgetExcludedCount > 0 && budgetFiltered.length < TOTAL_SLOTS) {
+    budgetNotice =
+      `We found fewer than 5 schools within your $${budgetApplied.toLocaleString()} budget. ` +
+      `Consider increasing your budget to see more options.`;
+  }
+
   const selectedIds = finalTop5.map((s) => s.unitid ?? s.school_name);
 
   return {
@@ -182,10 +210,14 @@ export function buildFinalMatchResult<T extends MatchSchool>(
     feasible,
     complete,
     warning,
+    budgetNotice,
     nearestFeasible: feasibility.nearestFeasible,
     debug: {
       poolSize: safePool.length,
       poolDeduped: deduped.length,
+      poolAfterBudget: budgetFiltered.length,
+      budgetApplied,
+      budgetExcludedCount,
       byTierCounts: supply,
       selectedIds,
       fallbackApplied,

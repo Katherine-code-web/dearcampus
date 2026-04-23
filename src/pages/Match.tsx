@@ -241,6 +241,7 @@ const MatchInner = () => {
                   finalMatch={finalMatch}
                   strategy={profile.tierStrategy}
                   field={profile.field}
+                  budget={profile.budget}
                   onApplyStrategy={handleApplyStrategy}
                   onUseNearestMix={handleUseNearestMix}
                   onEditStrategy={handleEditStrategy}
@@ -367,6 +368,7 @@ const MatchInner = () => {
                     finalMatch={finalMatch}
                     strategy={profile.tierStrategy}
                     field={profile.field}
+                    budget={profile.budget}
                     onApplyStrategy={handleApplyStrategy}
                     onUseNearestMix={handleUseNearestMix}
                     onEditStrategy={handleEditStrategy}
