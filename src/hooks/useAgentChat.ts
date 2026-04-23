@@ -263,6 +263,7 @@ export const useAgentChat = () => {
         const decoder = new TextDecoder();
         let buffer = "";
         let assistantText = "";
+        let canonicalLocked = false; // once rank_and_recommend rewrites text, don't let `final` clobber it
 
         while (true) {
           const { done, value } = await reader.read();
@@ -420,10 +421,13 @@ export const useAgentChat = () => {
                 // the school list it shows MUST match the Top 5 panel exactly.
                 const rewritten = summarizeFinalTop5(result);
                 assistantText = rewritten;
+                canonicalLocked = true;
                 updateAssistant((m) => ({ ...m, content: assistantText }));
               }
             } else if (evt.type === "final") {
-              assistantText = evt.content || assistantText || "Done.";
+              if (!canonicalLocked) {
+                assistantText = evt.content || assistantText || "Done.";
+              }
               updateAssistant((m) => ({
                 ...m,
                 content: assistantText,
