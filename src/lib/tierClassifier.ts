@@ -19,19 +19,27 @@
 //   Target: 0.30 – 0.54
 //   Reach:  < 0.30
 
+import { getActiveCalibration, type CalibrationParams } from "./calibration/config";
+
+/** @deprecated Use `getActiveCalibration().params`. Kept for backwards compat. */
 export const TIER_CONFIG = {
   intlPenalty: 0.75,
   selectiveMajorPenalty: 0.85,
   safetyCutoff: 0.55,
   targetCutoff: 0.3,
-  eliteAdmitMax: 0.2, // overall_admit below this → never Safety
+  eliteAdmitMax: 0.2,
 } as const;
 
+/** @deprecated Use `getActiveCalibration().params.competitiveMajors`. */
 export const SELECTIVE_MAJORS = new Set<string>([
   "Computer Science & IT",
   "Engineering",
   "Business/Management & MBA",
 ]);
+
+function resolveParams(override?: CalibrationParams): CalibrationParams {
+  return override ?? getActiveCalibration().params;
+}
 
 export type ClassifierProfile = {
   nationality?: string;
