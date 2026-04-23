@@ -337,6 +337,8 @@ export const useAgentChat = () => {
                   rawPool as TopFiveSchool[],
                   requested,
                   classifierProfile,
+                  undefined,
+                  profile.budget,
                 );
                 if (import.meta.env.DEV) {
                   // eslint-disable-next-line no-console
