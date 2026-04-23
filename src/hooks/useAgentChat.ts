@@ -537,6 +537,27 @@ export const useAgentChat = () => {
     [],
   );
 
+  /** Emit a privacy-safe user-action telemetry event tied to the latest match. */
+  const trackUserAction = useCallback(
+    (action: "use_nearest_mix" | "broaden_pool" | "edit_strategy" | "compare_click" | "handoff_export") => {
+      const requestId = lastRequestIdRef.current;
+      const arm = armRef.current?.arm ?? "control";
+      if (!requestId) return;
+      emitEvent({
+        requestId,
+        arm,
+        type: "user_action_after_result",
+        payload: {
+          action_type: action,
+          time_since_result_ms: lastResultAtRef.current
+            ? Date.now() - lastResultAtRef.current
+            : 0,
+        },
+      });
+    },
+    [],
+  );
+
   return {
     messages,
     isStreaming,
@@ -555,5 +576,7 @@ export const useAgentChat = () => {
     resetSearch,
     reapplyStrategy,
     restoredFromStorage,
+    trackUserAction,
+    experimentArm: armRef.current?.arm ?? "control",
   };
 };
