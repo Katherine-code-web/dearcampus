@@ -170,6 +170,18 @@ export const useAgentChat = () => {
     saveQuota(requestCount);
   }, [requestCount]);
 
+  // One-shot: assign A/B arm + load calibration on mount.
+  const lastRequestIdRef = useRef<string | null>(null);
+  const lastResultAtRef = useRef<number | null>(null);
+  const armRef = useRef<{ sessionKey: string; arm: ReturnType<typeof getOrAssignArm>["arm"] } | null>(null);
+  useEffect(() => {
+    const assigned = getOrAssignArm();
+    armRef.current = assigned;
+    initCalibration(assigned.arm).catch(() => {
+      /* falls back to defaults silently */
+    });
+  }, []);
+
   const sendMessage = useCallback(
     async (userText: string, profile: Profile) => {
       if (isStreaming) return;
