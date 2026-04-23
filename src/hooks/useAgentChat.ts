@@ -263,6 +263,7 @@ export const useAgentChat = () => {
         const decoder = new TextDecoder();
         let buffer = "";
         let assistantText = "";
+        let canonicalLocked = false; // once rank_and_recommend rewrites text, don't let `final` clobber it
 
         while (true) {
           const { done, value } = await reader.read();
@@ -414,21 +415,19 @@ export const useAgentChat = () => {
                   });
                 });
 
-                // LLM boundary rule: rewrite assistant text from finalTop5 if
-                // the LLM's text disagrees with the canonical mix or names.
-                const llmText = assistantText;
-                const finalNames = result.finalTop5.map((s) => s.school_name);
-                const mentionsAll = finalNames.every((n) => llmText.includes(n));
-                if (!mentionsAll || !result.feasible) {
-                  const rewritten = summarizeFinalTop5(result);
-                  assistantText = llmText
-                    ? `${llmText}\n\n${rewritten}`
-                    : rewritten;
-                  updateAssistant((m) => ({ ...m, content: assistantText }));
-                }
+                // LLM boundary rule (single source of truth):
+                // ALWAYS replace the assistant's school list with the canonical
+                // finalTop5 summary. The chat may have other commentary, but
+                // the school list it shows MUST match the Top 5 panel exactly.
+                const rewritten = summarizeFinalTop5(result);
+                assistantText = rewritten;
+                canonicalLocked = true;
+                updateAssistant((m) => ({ ...m, content: assistantText }));
               }
             } else if (evt.type === "final") {
-              assistantText = evt.content || assistantText || "Done.";
+              if (!canonicalLocked) {
+                assistantText = evt.content || assistantText || "Done.";
+              }
               updateAssistant((m) => ({
                 ...m,
                 content: assistantText,
