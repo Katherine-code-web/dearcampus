@@ -30,6 +30,7 @@ import {
   type ClassifierProfile,
   type TierBreakdown,
 } from "./tierClassifier";
+import type { CalibrationParams } from "./calibration/config";
 
 /** The minimal shape every school in the pool must satisfy to be ranked. */
 export type MatchSchool = {
@@ -66,6 +67,8 @@ export type FinalMatchResult<T extends MatchSchool = MatchSchool> = {
     fallbackApplied: boolean;
     fallbackReason: string | null;
     validationReasons: string[];
+    scoreDistribution: { min: number; mean: number; max: number };
+    tierBreakdowns: TierBreakdown[];
   };
 };
 
@@ -84,17 +87,16 @@ export function buildFinalMatchResult<T extends MatchSchool>(
   pool: T[],
   requested: TierStrategy,
   profile?: ClassifierProfile,
+  paramsOverride?: CalibrationParams,
 ): FinalMatchResult<T> {
   const safePool = Array.isArray(pool) ? pool : [];
   const dedupSeen = new Set<string>();
   const deduped: T[] = [];
+  const tierBreakdowns: TierBreakdown[] = [];
   for (const s of safePool) {
     const key = s.unitid != null ? `id:${s.unitid}` : `name:${s.school_name}`;
     if (!key || dedupSeen.has(key)) continue;
     dedupSeen.add(key);
-    // If a profile is provided, RE-CLASSIFY each school using the
-    // deterministic tier classifier. This is the canonical guard against
-    // upstream (LLM/edge function) mis-labels.
     let next: T = s;
     if (profile) {
       const breakdown = classifySchoolTier(
@@ -106,7 +108,9 @@ export function buildFinalMatchResult<T extends MatchSchool>(
           school_sat_avg: (s as { school_sat_avg?: number }).school_sat_avg,
         },
         profile,
+        paramsOverride,
       );
+      tierBreakdowns.push(breakdown);
       next = {
         ...s,
         admission_category: breakdown.category,
@@ -187,7 +191,28 @@ export function buildFinalMatchResult<T extends MatchSchool>(
       fallbackApplied,
       fallbackReason,
       validationReasons: validation.reasons,
+      scoreDistribution: scoreDistributionOf(finalTop5),
+      tierBreakdowns,
     },
+  };
+}
+
+function scoreDistributionOf<T extends MatchSchool>(arr: T[]): {
+  min: number;
+  mean: number;
+  max: number;
+} {
+  const scores = arr
+    .map((s) => (typeof s.score === "number" ? s.score : NaN))
+    .filter((n) => Number.isFinite(n));
+  if (scores.length === 0) return { min: 0, mean: 0, max: 0 };
+  const min = Math.min(...scores);
+  const max = Math.max(...scores);
+  const mean = scores.reduce((a, b) => a + b, 0) / scores.length;
+  return {
+    min: Number(min.toFixed(2)),
+    mean: Number(mean.toFixed(2)),
+    max: Number(max.toFixed(2)),
   };
 }
 

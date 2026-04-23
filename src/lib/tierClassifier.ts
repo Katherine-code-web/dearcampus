@@ -19,19 +19,27 @@
 //   Target: 0.30 – 0.54
 //   Reach:  < 0.30
 
+import { getActiveCalibration, type CalibrationParams } from "./calibration/config";
+
+/** @deprecated Use `getActiveCalibration().params`. Kept for backwards compat. */
 export const TIER_CONFIG = {
   intlPenalty: 0.75,
   selectiveMajorPenalty: 0.85,
   safetyCutoff: 0.55,
   targetCutoff: 0.3,
-  eliteAdmitMax: 0.2, // overall_admit below this → never Safety
+  eliteAdmitMax: 0.2,
 } as const;
 
+/** @deprecated Use `getActiveCalibration().params.competitiveMajors`. */
 export const SELECTIVE_MAJORS = new Set<string>([
   "Computer Science & IT",
   "Engineering",
   "Business/Management & MBA",
 ]);
+
+function resolveParams(override?: CalibrationParams): CalibrationParams {
+  return override ?? getActiveCalibration().params;
+}
 
 export type ClassifierProfile = {
   nationality?: string;
@@ -92,9 +100,13 @@ function computeProfileFit(school: ClassifierSchoolInput, profile: ClassifierPro
 export function classifySchoolTier(
   school: ClassifierSchoolInput,
   profile: ClassifierProfile,
+  paramsOverride?: CalibrationParams,
 ): TierBreakdown {
+  const params = resolveParams(paramsOverride);
+  const competitiveMajors = new Set(params.competitiveMajors);
+
   const isInternational = !!profile.nationality && profile.nationality !== "United States";
-  const isSelectiveMajor = !!profile.field && SELECTIVE_MAJORS.has(profile.field);
+  const isSelectiveMajor = !!profile.field && competitiveMajors.has(profile.field);
 
   const baseAdmit =
     typeof school.admission_rate === "number"
@@ -103,27 +115,31 @@ export function classifySchoolTier(
         ? school.admission_probability
         : 0.5;
 
-  const intlAdjustment = isInternational ? TIER_CONFIG.intlPenalty : 1;
-  const majorAdjustment = isSelectiveMajor ? TIER_CONFIG.selectiveMajorPenalty : 1;
+  const intlAdjustment = isInternational ? params.internationalPenalty : 1;
+  const majorAdjustment = isSelectiveMajor ? params.competitiveMajorPenalty : 1;
   const effectiveAdmit = baseAdmit * intlAdjustment * majorAdjustment;
 
   const profileFit = computeProfileFit(school, profile);
   // profileFit centered on 0.6 → multiplier in [0.5, 1.6] roughly.
   const fitMultiplier = 0.5 + profileFit * 1.1;
-  let finalAdmitProb = Math.max(0, Math.min(0.95, effectiveAdmit * fitMultiplier));
+  const finalAdmitProb = Math.max(0, Math.min(0.95, effectiveAdmit * fitMultiplier));
 
   // Initial category from probability.
   let category: TierBreakdown["category"];
-  if (finalAdmitProb >= TIER_CONFIG.safetyCutoff) category = "Safety";
-  else if (finalAdmitProb >= TIER_CONFIG.targetCutoff) category = "Target";
+  if (finalAdmitProb >= params.safetyThreshold) category = "Safety";
+  else if (finalAdmitProb >= params.targetMinThreshold) category = "Target";
   else category = "Reach";
 
   // Guardrails — never call elite schools Safety.
   let guardrailApplied: string | null = null;
-  if (category === "Safety" && baseAdmit < TIER_CONFIG.eliteAdmitMax) {
-    category = finalAdmitProb >= TIER_CONFIG.targetCutoff ? "Target" : "Reach";
-    guardrailApplied = `School admits <${Math.round(TIER_CONFIG.eliteAdmitMax * 100)}% — cannot be Safety.`;
-  } else if (category === "Safety" && isInternational && baseAdmit < 0.35) {
+  if (category === "Safety" && baseAdmit < params.eliteNeverSafetyAdmitCutoff) {
+    category = finalAdmitProb >= params.targetMinThreshold ? "Target" : "Reach";
+    guardrailApplied = `School admits <${Math.round(params.eliteNeverSafetyAdmitCutoff * 100)}% — cannot be Safety.`;
+  } else if (
+    category === "Safety" &&
+    isInternational &&
+    baseAdmit < params.selectiveIntlNeverSafetyCutoff
+  ) {
     category = "Target";
     guardrailApplied = "Elite/selective school — never Safety for international applicants.";
   }
