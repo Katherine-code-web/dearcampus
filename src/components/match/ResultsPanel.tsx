@@ -36,6 +36,9 @@ type Props = {
   finalMatch?: FinalMatchResult<TopFiveSchool> | null;
   strategy?: TierStrategy;
   field?: string;
+  /** User's annual budget — drives the "great value" badge and the
+   *  budget-shortfall notice. */
+  budget?: number;
   onApplyStrategy?: () => void;
   /** Recovery: apply a relaxed but feasible mix and re-rank. */
   onUseNearestMix?: (mix: TierStrategy) => void;
@@ -231,12 +234,14 @@ const SchoolCard = ({
   school,
   index,
   field,
+  budget,
   onCompare,
   onReachTip,
 }: {
   school: TopFiveSchool;
   index: number;
   field?: string;
+  budget?: number;
   onCompare: () => void;
   onReachTip?: (school: TopFiveSchool, savings: number) => void;
 }) => {
