@@ -752,6 +752,19 @@ const ResultsPanel = ({
       )}
 
       <div className="flex-1 overflow-y-auto p-5 space-y-4 bg-[hsl(var(--mint-soft))/40]">
+        {finalMatch?.budgetNotice && (
+          <div
+            className="rounded-2xl border-2 px-3 py-2 text-xs font-bold flex items-start gap-2"
+            style={{
+              background: "hsl(var(--gold) / 0.12)",
+              borderColor: "hsl(var(--gold) / 0.5)",
+              color: "hsl(36 90% 28%)",
+            }}
+          >
+            <span>💰</span>
+            <span>{finalMatch.budgetNotice}</span>
+          </div>
+        )}
         {finalMatch && <MatchDebugPanel result={finalMatch} />}
         <GlobalTertiaryEnrollment />
         {topFive && topFive.length > 0 && <NegotiationLeveragePanel schools={topFive} />}
