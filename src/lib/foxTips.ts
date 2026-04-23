@@ -25,6 +25,7 @@ export const TIP_IDS = {
   allReach: "all-reach",
   resultsArrived: "results-arrived",
   lowQuota: "low-quota",
+  lowProfileEc: "low-profile-ec",
 } as const;
 
 export type TipId = (typeof TIP_IDS)[keyof typeof TIP_IDS];
@@ -77,6 +78,15 @@ export const TIPS: Record<TipId, FoxTip> = {
       { label: "🎯 Best overall pick + why?", prompt: "What's my best overall pick and why? Give me a full summary." },
     ],
   },
+  [TIP_IDS.lowProfileEc]: {
+    id: TIP_IDS.lowProfileEc,
+    content:
+      "🦊 Quick question — do you have any extracurricular activities? Even a part-time job counts! It helps me find better-fit schools 🦊",
+    quickReplies: [
+      { label: "✏️ Yes, let me add them", prompt: "Here are my extracurriculars: " },
+      { label: "🤷 Not really", prompt: "I don't really have extracurriculars to add." },
+    ],
+  },
 };
 
 /* ───────── Trigger evaluators ───────── */
@@ -86,6 +96,8 @@ export type TipContext = {
   hasResults: boolean;
   remaining: number; // questions remaining
   messageCount: number;
+  /** Profile completeness 0-100 — drives the proactive EC follow-up tip. */
+  profileCompleteness?: number;
 };
 
 /**
@@ -101,6 +113,18 @@ export function pickTipFor(ctx: TipContext, alreadyFired: Set<string>): TipId | 
   // T6 results-arrived — fires the moment we have a Top 5
   if (!alreadyFired.has(TIP_IDS.resultsArrived) && ctx.hasResults) {
     return TIP_IDS.resultsArrived;
+  }
+
+  // T11 low-profile EC nudge — proactive single follow-up after results,
+  // only when completeness < 70 AND extracurriculars are missing.
+  if (
+    !alreadyFired.has(TIP_IDS.lowProfileEc) &&
+    ctx.hasResults &&
+    typeof ctx.profileCompleteness === "number" &&
+    ctx.profileCompleteness < 70 &&
+    !ctx.profile.extracurriculars.trim()
+  ) {
+    return TIP_IDS.lowProfileEc;
   }
 
   // T10 low-quota — when 3 or fewer remain (and quota was actually used)
