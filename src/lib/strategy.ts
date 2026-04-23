@@ -181,7 +181,7 @@ export function rebucketByStrategy<
   }
 
   // B. sort
-  const sorted = [...unique].sort((a, b) => (b.score ?? 0) - (a.score ?? 0));
+  const sorted = [...unique].sort(compareSchoolsByRank);
 
   // C. bucket
   const buckets: Record<string, T[]> = { Safety: [], Target: [], Reach: [] };
@@ -205,7 +205,7 @@ export function rebucketByStrategy<
 
   // E. backfill — only fires when a tier's supply is short.
   const remaining = [...buckets.Safety, ...buckets.Target, ...buckets.Reach, ...leftovers].sort(
-    (a, b) => (b.score ?? 0) - (a.score ?? 0),
+    compareSchoolsByRank,
   );
   while (picked.length < TOTAL_SLOTS && remaining.length) {
     picked.push(remaining.shift()!);
@@ -218,7 +218,7 @@ export function rebucketByStrategy<
     const ta = tierRank((a as { admission_category?: string }).admission_category);
     const tb = tierRank((b as { admission_category?: string }).admission_category);
     if (ta !== tb) return ta - tb;
-    return (b.score ?? 0) - (a.score ?? 0);
+    return compareSchoolsByRank(a, b);
   });
 }
 
