@@ -340,6 +340,19 @@ const SchoolCard = ({
                 📈 Better ROI
               </span>
             )}
+            {(school as TopFiveSchool & { augmented?: boolean }).augmented && (
+              <span
+                title="Sourced from our extended Safety pool — a strong-fit safety match for your field & budget"
+                className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold border-2"
+                style={{
+                  background: "hsl(var(--mint-bg) / 0.18)",
+                  color: "hsl(168 60% 28%)",
+                  borderColor: "hsl(var(--mint-bg) / 0.55)",
+                }}
+              >
+                ✓ Safety Pick
+              </span>
+            )}
           </div>
           <h3 className="font-display text-base text-navy leading-tight truncate">{school.school_name}</h3>
           {location && (

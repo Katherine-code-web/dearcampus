@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { AlertTriangle, ChevronDown, ChevronUp, Edit3, Sparkles, Wand2 } from "lucide-react";
+import { Info, ChevronDown, ChevronUp, Edit3, Sparkles, Wand2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   checkFeasibility,
@@ -91,15 +91,15 @@ const FeasibilityBanner = ({
   const nearestComplete = totalOf(nearest) === TOTAL_SLOTS;
 
   return (
-    <div className="rounded-2xl border-2 border-coral/40 bg-coral/5 p-3 space-y-3">
+    <div className="rounded-2xl border-2 border-gold/50 bg-gold/10 p-3 space-y-3">
       <div className="flex items-start gap-2">
-        <AlertTriangle className="h-4 w-4 text-coral mt-0.5 shrink-0" aria-hidden />
+        <Info className="h-4 w-4 text-gold mt-0.5 shrink-0" aria-hidden style={{ color: "hsl(36 90% 40%)" }} />
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-extrabold text-coral leading-tight">
-            Couldn't hit your exact {requested.safety}-{requested.target}-{requested.reach} mix
+          <div className="text-sm font-extrabold leading-tight" style={{ color: "hsl(36 90% 30%)" }}>
+            We adjusted your mix slightly — here's the closest match we found
           </div>
           <div className="text-[11px] font-semibold text-foreground/80 mt-0.5">
-            Got {delivered.safety}-{delivered.target}-{delivered.reach} from a pool of{" "}
+            Requested {requested.safety}-{requested.target}-{requested.reach}, showing {delivered.safety}-{delivered.target}-{delivered.reach} from{" "}
             {feasibility.supply.total} candidate school
             {feasibility.supply.total === 1 ? "" : "s"}.
           </div>
@@ -149,7 +149,7 @@ const FeasibilityBanner = ({
       </div>
 
       {missingTiers.length > 0 && (
-        <div className="rounded-xl border border-coral/30 bg-white/60">
+        <div className="rounded-xl border border-gold/40 bg-white/60">
           <button
             type="button"
             onClick={() => setShowBlockers((v) => !v)}
