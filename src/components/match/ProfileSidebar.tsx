@@ -288,6 +288,8 @@ const ProfileSidebar = ({ onSendProfile, onApplyStrategy, showApplyStrategy }: P
                 breakdown={ec.breakdown}
                 loading={ec.loading}
                 source={ec.source}
+                extracurriculars={profile.extracurriculars}
+                field={profile.field}
               />
             </div>
           )}

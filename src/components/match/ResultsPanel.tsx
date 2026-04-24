@@ -146,6 +146,80 @@ const InfoLink = ({ to, label }: { to: string; label: string }) => (
   </Link>
 );
 
+/* Friendly explanation tooltip for the displayed admit rate.
+ * Shows base→adjusted math for international applicants and competitive majors. */
+const AdmitRateInfo = ({ school, ap }: { school: TopFiveSchool; ap?: number }) => {
+  const breakdown = (school as TopFiveSchool & { tier_breakdown?: import("@/lib/tierClassifier").TierBreakdown })
+    ?.tier_breakdown;
+  const isIntl = !!breakdown?.isInternational;
+  const isCompetitive = !!breakdown?.isSelectiveMajor;
+  const baseAdmit = breakdown?.baseAdmit;
+  const finalAdmit = breakdown?.finalAdmitProb ?? ap;
+
+  return (
+    <TooltipProvider delayDuration={120}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label="How is this admit rate calculated?"
+            className="inline-flex items-center justify-center w-4 h-4 rounded-full text-muted-foreground hover:text-navy transition-colors"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <Info className="w-3.5 h-3.5" />
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="max-w-[280px] text-[11.5px] leading-snug">
+          {isIntl ? (
+            <>
+              <div className="font-semibold mb-1">🌍 International estimate</div>
+              <div className="space-y-1">
+                {typeof baseAdmit === "number" && typeof finalAdmit === "number" && (
+                  <p>
+                    Base admit rate: <span className="font-bold">{Math.round(baseAdmit * 100)}%</span> →
+                    adjusted to <span className="font-bold">{Math.round(finalAdmit * 100)}%</span> for
+                    international applicants (×{breakdown!.intlAdjustment} penalty) because most schools
+                    admit fewer international students than domestic.
+                  </p>
+                )}
+                {isCompetitive && (
+                  <p>
+                    Your major is competitive, so an additional ×{breakdown!.majorAdjustment} adjustment applies.
+                  </p>
+                )}
+                <p className="italic opacity-80 pt-1">
+                  This is an estimate — actual international admit rates vary by school and year.
+                </p>
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="font-semibold mb-1">How this admit rate is calculated</div>
+              <div className="space-y-1">
+                {typeof baseAdmit === "number" && typeof finalAdmit === "number" && baseAdmit !== finalAdmit ? (
+                  <p>
+                    Base admit rate: <span className="font-bold">{Math.round(baseAdmit * 100)}%</span> →
+                    adjusted to <span className="font-bold">{Math.round(finalAdmit * 100)}%</span> based on your
+                    profile fit (GPA/SAT){isCompetitive ? ` and competitive-major adjustment (×${breakdown!.majorAdjustment})` : ""}.
+                  </p>
+                ) : (
+                  <p>
+                    Reported admit rate from school data{typeof finalAdmit === "number" ? `: ${Math.round(finalAdmit * 100)}%` : ""}.
+                  </p>
+                )}
+                <p className="italic opacity-80 pt-1">
+                  Estimate only — actual admit rates vary by school and year.
+                </p>
+              </div>
+            </>
+          )}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+};
+
+
 /* Data-quality badge pill — same component used inside cards and the
  * compare modal. Tone → semantic color mapping is local to this component. */
 const QualityBadgePill = ({ badge }: { badge: QualityBadge }) => {
@@ -413,18 +487,42 @@ const SchoolCard = ({
               </span>
             )}
             {(school as TopFiveSchool & { augmented?: boolean }).augmented && (
-              <span
-                title="Sourced from our extended Safety pool — a strong-fit safety match for your field & budget"
-                className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold border-2"
-                style={{
-                  background: "hsl(var(--mint-bg) / 0.18)",
-                  color: "hsl(168 60% 28%)",
-                  borderColor: "hsl(var(--mint-bg) / 0.55)",
-                }}
-              >
-                ✓ Safety Pick
-              </span>
+              <TooltipProvider delayDuration={120}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-0.5 rounded-full px-2 py-1 text-[10px] font-extrabold border-2 min-h-[28px] cursor-help"
+                      style={{
+                        background: "hsl(var(--mint-bg) / 0.18)",
+                        color: "hsl(168 60% 28%)",
+                        borderColor: "hsl(var(--mint-bg) / 0.55)",
+                      }}
+                    >
+                      ✓ Safety Pick
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" className="max-w-[280px] text-[11.5px] leading-snug">
+                    <div className="font-semibold mb-1">✓ Safety Pick — What does this mean?</div>
+                    <p className="mb-1.5">
+                      This school was added from our extended Safety pool because your main candidate pool
+                      didn't have enough Safety-tier options for your field and budget.
+                    </p>
+                    <div className="font-semibold mb-0.5">It meets all your filters:</div>
+                    <ul className="space-y-0.5">
+                      <li>✓ Admit rate fits your profile</li>
+                      <li>✓ Within your {typeof budget === "number" && budget > 0 ? `$${budget.toLocaleString()}` : "set"} budget</li>
+                      <li>✓ Strong {field || "program"} program</li>
+                    </ul>
+                    <p className="italic opacity-80 pt-1.5">
+                      It counts as a real Safety school — not a fallback.
+                    </p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             )}
+
           </div>
           <h3 className="font-display text-base text-navy leading-tight truncate">{school.school_name}</h3>
           {location && (
@@ -516,7 +614,10 @@ const SchoolCard = ({
             <span>🚪</span><span>Admit</span>
             <InfoLink to="/about-data#admit" label="Admit Rate" />
           </div>
-          <div className="mt-1 text-base font-extrabold text-navy">{fmtPct(ap)}</div>
+          <div className="mt-1 text-base font-extrabold text-navy inline-flex items-center gap-1">
+            {fmtPct(ap)}
+            <AdmitRateInfo school={school} ap={ap} />
+          </div>
           {admitBench && (
             <div className="mt-0.5 text-[9px] font-bold leading-tight" style={{ color: admitBench.color }}>
               {admitBench.text}
