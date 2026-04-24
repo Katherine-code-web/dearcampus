@@ -591,6 +591,82 @@ function getBestInRow(values: number[], higherIsBetter: boolean) {
   return valid.reduce((a, b) => (b.v < a.v ? b : a)).i;
 }
 
+/* ───────── Dream School Card ───────── */
+type DreamSchoolEntry = TopFiveSchool & {
+  isDreamSchool: true;
+  notInTopFive: true;
+  reason: "overBudget" | "lowAdmitChance" | "lowVibeScore";
+};
+
+const DreamSchoolCard = ({ school, budget }: { school: DreamSchoolEntry; budget?: number }) => {
+  const ap = school.admission_probability;
+  const cost = school.estimated_annual_cost;
+  const score = school.score;
+  const overBy =
+    budget && typeof cost === "number" && cost > budget ? Math.round(cost - budget) : 0;
+
+  const reasonChip =
+    school.reason === "overBudget"
+      ? `💸 Over your budget${overBy ? ` by $${overBy.toLocaleString()}/yr` : ""}`
+      : school.reason === "lowAdmitChance"
+      ? `🎯 Very selective — ${typeof ap === "number" ? Math.round(ap * 100) : "?"}% admit rate`
+      : `📊 Vibe Score below your Top 5`;
+
+  const tip =
+    school.reason === "overBudget"
+      ? "Consider increasing your budget or look for merit scholarships at this school."
+      : school.reason === "lowAdmitChance"
+      ? "Raising your SAT above 1500 (or strengthening your profile) could improve your chances significantly."
+      : "Adjust your priority weights — if prestige matters more to you, this school may rank higher.";
+
+  return (
+    <div
+      className="rounded-3xl border-2 p-4 shadow-bubbly"
+      style={{
+        borderColor: "hsl(var(--gold) / 0.7)",
+        background: "linear-gradient(180deg, hsl(var(--gold) / 0.10) 0%, white 70%)",
+        boxShadow: "0 0 0 2px hsl(var(--gold) / 0.25), 0 8px 24px hsl(var(--gold) / 0.18)",
+      }}
+    >
+      <div className="flex items-center gap-2 mb-2">
+        <span className="text-xs font-extrabold tracking-wider uppercase" style={{ color: "hsl(36 90% 32%)" }}>
+          🌟 Your Dream School
+        </span>
+      </div>
+      <h3 className="font-display text-base text-navy leading-tight">{school.school_name}</h3>
+      <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
+        <div className="rounded-xl bg-white/70 border-2 p-2" style={{ borderColor: "hsl(var(--gold) / 0.4)" }}>
+          <div className="text-[10px] text-muted-foreground font-semibold uppercase">Cost/yr</div>
+          <div className="font-extrabold text-navy">{fmtMoney(cost)}</div>
+        </div>
+        <div className="rounded-xl bg-white/70 border-2 p-2" style={{ borderColor: "hsl(var(--gold) / 0.4)" }}>
+          <div className="text-[10px] text-muted-foreground font-semibold uppercase">Admit</div>
+          <div className="font-extrabold text-navy">{fmtPct(ap)}</div>
+        </div>
+        <div className="rounded-xl bg-white/70 border-2 p-2" style={{ borderColor: "hsl(var(--gold) / 0.4)" }}>
+          <div className="text-[10px] text-muted-foreground font-semibold uppercase">Vibe</div>
+          <div className="font-extrabold text-navy">
+            {typeof score === "number" ? `${score.toFixed(1)}/10` : "—"}
+          </div>
+        </div>
+      </div>
+      <div className="mt-3">
+        <span
+          className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-extrabold border-2"
+          style={{
+            background: "hsl(var(--gold) / 0.18)",
+            color: "hsl(36 90% 28%)",
+            borderColor: "hsl(var(--gold) / 0.55)",
+          }}
+        >
+          {reasonChip}
+        </span>
+      </div>
+      <p className="mt-2 text-xs text-foreground/80 italic leading-relaxed">🦊 {tip}</p>
+    </div>
+  );
+};
+
 const ROW_LABELS: { key: string; label: string }[] = [
   { key: "category", label: "Tier" },
   { key: "score", label: "💘 Vibe Score" },
