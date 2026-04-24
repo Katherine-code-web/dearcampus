@@ -388,6 +388,7 @@ export type HandoffPack = {
     sat: number;
     annualBudget: number;
     fieldOfStudy: string;
+    dreamSchool: string;
     extracurriculars: string;
     priorityWeights: Profile["weights"];
   };
@@ -435,6 +436,7 @@ export const buildHandoffPack = (
     sat: profile.sat,
     annualBudget: profile.budget,
     fieldOfStudy: profile.field || "—",
+    dreamSchool: profile.dreamSchool || "Not specified",
     extracurriculars: profile.extracurriculars || "—",
     priorityWeights: profile.weights,
   },

@@ -44,6 +44,20 @@ export type MatchSchool = {
   [key: string]: unknown;
 };
 
+/** Dream school resolution — why the match didn't land in Top 5. */
+export type DreamSchoolMissReason = "overBudget" | "lowAdmitChance" | "lowVibeScore";
+
+export type DreamSchoolResolution<T extends MatchSchool = MatchSchool> = {
+  /** The student's dream-school string (echoed for downstream consumers). */
+  query: string;
+  /** True when a school name containing `query` is present in the Top 5. */
+  inTopFive: boolean;
+  /** Attached as a "6th entry" when the school is in the pool but didn't rank Top 5. */
+  notInTopFive?: T & { isDreamSchool: true; notInTopFive: true; reason: DreamSchoolMissReason };
+  /** True when no candidate pool entry matches `query`. */
+  dreamSchoolNotFound?: boolean;
+};
+
 export type FinalMatchResult<T extends MatchSchool = MatchSchool> = {
   finalTop5: T[];
   requestedMix: TierStrategy;
@@ -54,6 +68,8 @@ export type FinalMatchResult<T extends MatchSchool = MatchSchool> = {
   /** Set when the budget filter removed schools and the remaining pool is < 5. */
   budgetNotice?: string;
   nearestFeasible: TierStrategy;
+  /** Populated only when `profile.dreamSchool` is set. */
+  dreamSchool?: DreamSchoolResolution<T>;
   debug: {
     poolSize: number;
     poolDeduped: number;
@@ -231,6 +247,59 @@ export function buildFinalMatchResult<T extends MatchSchool>(
 
   const selectedIds = finalTop5.map((s) => s.unitid ?? s.school_name);
 
+  // Dream-school resolution: case-insensitive partial match on school_name
+  // across the full classified pool. Flags the in-Top-5 entry or attaches a
+  // "6th entry" with a reason when the dream didn't make the cut.
+  let dreamSchool: FinalMatchResult<T>["dreamSchool"];
+  const dreamQuery = profile?.dreamSchool?.trim();
+  if (dreamQuery) {
+    const needle = dreamQuery.toLowerCase();
+    const matchesNeedle = (s: T) =>
+      typeof s.school_name === "string" && s.school_name.toLowerCase().includes(needle);
+    const inTop = finalTop5.find(matchesNeedle);
+    if (inTop) {
+      (inTop as T & { isDreamSchool?: boolean }).isDreamSchool = true;
+      dreamSchool = { query: dreamQuery, inTopFive: true };
+    } else {
+      // Search the full classified pool (pre-budget), so we can distinguish
+      // "over-budget" from "low-admit" from "low-score".
+      const inPool = deduped.find(matchesNeedle);
+      if (inPool) {
+        const cost = (inPool as { estimated_annual_cost?: number }).estimated_annual_cost;
+        const admit = (inPool as { admission_probability?: number; admission_rate?: number })
+          .admission_probability ??
+          (inPool as { admission_rate?: number }).admission_rate;
+        const vibe = inPool.score ?? 0;
+        const floorScore = finalTop5.length > 0
+          ? (finalTop5[finalTop5.length - 1].score ?? 0)
+          : 0;
+
+        let reason: DreamSchoolMissReason;
+        if (budget && budget > 0 && typeof cost === "number" && cost > budget) {
+          reason = "overBudget";
+        } else if (typeof admit === "number" && admit < 0.05) {
+          reason = "lowAdmitChance";
+        } else if (vibe < floorScore) {
+          reason = "lowVibeScore";
+        } else {
+          // None of the three specific reasons apply — fall back to the
+          // closest fit (didn't outrank the Top 5 on Vibe).
+          reason = "lowVibeScore";
+        }
+
+        const sixth = {
+          ...inPool,
+          isDreamSchool: true,
+          notInTopFive: true,
+          reason,
+        } as T & { isDreamSchool: true; notInTopFive: true; reason: DreamSchoolMissReason };
+        dreamSchool = { query: dreamQuery, inTopFive: false, notInTopFive: sixth };
+      } else {
+        dreamSchool = { query: dreamQuery, inTopFive: false, dreamSchoolNotFound: true };
+      }
+    }
+  }
+
   return {
     finalTop5,
     requestedMix: requested,
@@ -240,6 +309,7 @@ export function buildFinalMatchResult<T extends MatchSchool>(
     warning,
     budgetNotice,
     nearestFeasible: feasibility.nearestFeasible,
+    dreamSchool,
     debug: {
       poolSize: safePool.length,
       poolDeduped: deduped.length,

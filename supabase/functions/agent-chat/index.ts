@@ -853,7 +853,7 @@ async function runTool(
 
 
 // ---------- Anthropic call ----------
-async function callAnthropic(messages: any[], anthropicKey: string) {
+async function callAnthropic(messages: any[], anthropicKey: string, system: string) {
   const response = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -864,7 +864,7 @@ async function callAnthropic(messages: any[], anthropicKey: string) {
     body: JSON.stringify({
       model: MODEL,
       max_tokens: 4096,
-      system: SYSTEM_PROMPT,
+      system,
       tools: TOOLS,
       messages,
     }),
@@ -916,6 +916,12 @@ serve(async (req) => {
     const chatHistory = Array.isArray(body.chat_history) ? body.chat_history : [];
     const profile = body.student_profile ?? {};
     const fieldOfStudy: string | null = profile?.field ?? profile?.fieldOfStudy ?? null;
+    const dreamSchool: string = typeof profile?.dreamSchool === "string"
+      ? profile.dreamSchool.trim()
+      : "";
+    const systemPrompt = dreamSchool
+      ? `${SYSTEM_PROMPT}\n\nDREAM SCHOOL:\nThe student's dream school is ${dreamSchool}. After presenting the Top 5, mention this school — if it appears in results explain why it was recommended, if not explain briefly why it didn't make the list and give one actionable tip to improve their chances.`
+      : SYSTEM_PROMPT;
 
     if (!userMessage) {
       return new Response(JSON.stringify({ error: "message is required" }), {
@@ -943,7 +949,7 @@ serve(async (req) => {
           let safety = 0;
           while (safety < 15) {
             safety++;
-            const resp = await callAnthropic(messages, anthropicKey);
+            const resp = await callAnthropic(messages, anthropicKey, systemPrompt);
             const content = resp.content ?? [];
             const textParts = content.filter((b: any) => b.type === "text");
 

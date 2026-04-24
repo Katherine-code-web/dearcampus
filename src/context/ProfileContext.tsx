@@ -79,6 +79,7 @@ export type Profile = {
   gpa: number;
   budget: number;
   field: string;
+  dreamSchool: string;
   extracurriculars: string;
   weights: PriorityWeights;
   tierStrategy: TierStrategy;
@@ -91,6 +92,7 @@ export const defaultProfile: Profile = {
   gpa: 3.0,
   budget: 40000,
   field: "",
+  dreamSchool: "",
   extracurriculars: "",
   weights: { cost: 3, employment: 3, prestige: 3, admission: 3 },
   tierStrategy: DEFAULT_STRATEGY,
@@ -131,6 +133,7 @@ export const ProfileProvider = ({ children }: { children: ReactNode }) => {
             sat: stored.sat ?? defaultProfile.sat,
             budget: stored.budget ?? defaultProfile.budget,
             field: stored.fieldOfStudy ?? "",
+            dreamSchool: stored.dreamSchool ?? "",
             homeState: stored.state ?? "",
             nationality: (stored.nationality ?? "") as Profile["nationality"],
             extracurriculars: stored.extracurriculars ?? "",
@@ -154,6 +157,7 @@ export const ProfileProvider = ({ children }: { children: ReactNode }) => {
         sat: p.sat,
         budget: p.budget,
         fieldOfStudy: p.field,
+        dreamSchool: p.dreamSchool,
         state: p.homeState,
         nationality: p.nationality,
         extracurriculars: p.extracurriculars,

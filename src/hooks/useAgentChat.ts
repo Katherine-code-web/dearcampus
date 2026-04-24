@@ -333,6 +333,7 @@ export const useAgentChat = () => {
                   sat: profile.sat,
                   gpa: profile.gpa,
                   field: profile.field,
+                  dreamSchool: profile.dreamSchool,
                 };
                 const result = buildFinalMatchResult(
                   rawPool as TopFiveSchool[],
@@ -527,6 +528,7 @@ export const useAgentChat = () => {
               sat: profile.sat,
               gpa: profile.gpa,
               field: profile.field,
+              dreamSchool: profile.dreamSchool,
             }
           : undefined,
         undefined,

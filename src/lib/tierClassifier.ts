@@ -46,6 +46,7 @@ export type ClassifierProfile = {
   sat?: number;
   gpa?: number;
   field?: string;
+  dreamSchool?: string;
 };
 
 export type ClassifierSchoolInput = {

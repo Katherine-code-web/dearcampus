@@ -119,6 +119,7 @@ export const downloadHandoffPdf = (pack: HandoffPack) => {
       : "—",
   );
   kv("Field of Study", pack.student.fieldOfStudy);
+  kv("Dream School", pack.student.dreamSchool);
   kv("Extracurriculars", pack.student.extracurriculars);
   const w = pack.student.priorityWeights;
   kv(

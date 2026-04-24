@@ -26,6 +26,7 @@ export type StoredProfile = {
   sat: number;
   budget: number;
   fieldOfStudy: string;
+  dreamSchool?: string;
   state: string;
   nationality: string;
   extracurriculars: string;
