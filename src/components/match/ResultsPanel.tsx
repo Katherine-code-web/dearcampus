@@ -390,6 +390,14 @@ const SchoolCard = ({
         <CategoryStamp cat={school.admission_category} school={school} />
       </div>
 
+      {qualityBadges.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {qualityBadges.map((b) => (
+            <QualityBadgePill key={b.key} badge={b} />
+          ))}
+        </div>
+      )}
+
       <div className="mt-3 mb-3">
         <div className="flex justify-between mb-1">
           <span className="text-xs font-extrabold text-navy inline-flex items-center gap-1">
