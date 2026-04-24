@@ -1179,24 +1179,57 @@ const ResultsPanel = ({
       </div>
 
       {topFive && topFive.length > 0 && (
-        <div className="flex gap-2 p-3 border-t-2 border-dashed border-navy/10 bg-white">
-          <Button
-            size="sm"
-            className="flex-1 rounded-full font-extrabold text-white shadow-glow hover:scale-[1.02] transition-transform bg-coral hover:bg-coral/90"
-            onClick={() => setCompareOpen(true)}
-          >
-            <BarChart3 className="h-4 w-4 mr-1" /> Compare All 5
-          </Button>
-          {onNewSearch && (
-            <Button size="sm" variant="outline" className="rounded-full font-extrabold border-2" onClick={onNewSearch}>
-              <RotateCw className="h-4 w-4 mr-1" /> New
+        <div className="border-t-2 border-dashed border-navy/10 bg-white p-3 space-y-2 shadow-[0_-4px_12px_-6px_rgba(0,0,0,0.08)]">
+          <div className="grid grid-cols-3 gap-2">
+            <Button
+              size="sm"
+              onClick={handleDownloadReport}
+              className="rounded-full font-extrabold text-white bg-[hsl(var(--mint-bg))] hover:bg-[hsl(var(--mint-bg))]/90"
+              title="Download counselor report (PDF)"
+            >
+              <FileText className="h-4 w-4 mr-1" />
+              <span className="truncate">Report</span>
             </Button>
-          )}
-          {onAskFollowUp && (
-            <Button size="sm" variant="outline" className="rounded-full font-extrabold border-2" onClick={onAskFollowUp}>
-              <MessageCircle className="h-4 w-4 mr-1" /> Ask
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleShareList}
+              className="rounded-full font-extrabold border-2"
+              title="Share your list"
+            >
+              <Share2 className="h-4 w-4 mr-1" />
+              <span className="truncate">Share</span>
             </Button>
-          )}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleEmailCounselor}
+              className="rounded-full font-extrabold border-2"
+              title="Email to counselor"
+            >
+              <Mail className="h-4 w-4 mr-1" />
+              <span className="truncate">Email</span>
+            </Button>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              size="sm"
+              className="flex-1 rounded-full font-extrabold text-white shadow-glow hover:scale-[1.02] transition-transform bg-coral hover:bg-coral/90"
+              onClick={() => setCompareOpen(true)}
+            >
+              <BarChart3 className="h-4 w-4 mr-1" /> Compare All 5
+            </Button>
+            {onNewSearch && (
+              <Button size="sm" variant="outline" className="rounded-full font-extrabold border-2" onClick={onNewSearch}>
+                <RotateCw className="h-4 w-4 mr-1" /> New
+              </Button>
+            )}
+            {onAskFollowUp && (
+              <Button size="sm" variant="outline" className="rounded-full font-extrabold border-2" onClick={onAskFollowUp}>
+                <MessageCircle className="h-4 w-4 mr-1" /> Ask
+              </Button>
+            )}
+          </div>
         </div>
       )}
 
