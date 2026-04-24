@@ -120,11 +120,12 @@ const presetNameOf = (s: TierStrategy): string => {
 export const ProfileProvider = ({ children }: { children: ReactNode }) => {
   // Synchronous hydration from localStorage so the first render already has the user's data.
   const [{ initialProfile, restored }] = useState(() => {
-    const stored = loadProfile();
-    const storedStrategy = loadStrategy();
-    if (!stored && !storedStrategy) {
-      return { initialProfile: defaultProfile, restored: false };
-    }
+    try {
+      const stored = loadProfile();
+      const storedStrategy = loadStrategy();
+      if (!stored && !storedStrategy) {
+        return { initialProfile: defaultProfile, restored: false };
+      }
     const merged: Profile = {
       ...defaultProfile,
       ...(stored
