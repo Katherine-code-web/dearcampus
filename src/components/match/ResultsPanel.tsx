@@ -801,6 +801,17 @@ const CompareModal = ({
       case "earn": return <span style={{ fontWeight: i === bestEarn ? 800 : 600 }}>{fmtMoney(s.median_earnings_10yr)}</span>;
       case "grad": return <span style={{ fontWeight: i === bestGrad ? 800 : 600 }}>{fmtPct(s.completion_rate)}</span>;
       case "adm": return <span style={{ fontWeight: i === bestAdm ? 800 : 600 }}>{fmtPct(s.admission_probability)}</span>;
+      case "flags": {
+        const badges = computeQualityBadges(s, budget);
+        if (badges.length === 0) return <span className="text-xs text-muted-foreground">—</span>;
+        return (
+          <div className="flex flex-wrap gap-1 justify-center">
+            {badges.map((b) => (
+              <QualityBadgePill key={b.key} badge={b} />
+            ))}
+          </div>
+        );
+      }
       case "scholar": {
         const own = filterSchoolScholarships(s.school_name, s.eligible_scholarships);
         return (
