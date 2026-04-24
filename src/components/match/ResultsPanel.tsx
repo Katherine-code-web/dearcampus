@@ -1122,7 +1122,28 @@ const ResultsPanel = ({
             <span>{finalMatch.budgetNotice}</span>
           </div>
         )}
-        {finalMatch && <MatchDebugPanel result={finalMatch} />}
+        {topFive && topFive.length > 0 && !savedBannerDismissed && (
+          <div
+            className="rounded-2xl border-2 px-3 py-2 text-xs font-bold flex items-center gap-2"
+            style={{
+              background: "hsl(var(--mint-bg) / 0.12)",
+              borderColor: "hsl(var(--mint-bg) / 0.5)",
+              color: "hsl(168 60% 26%)",
+            }}
+          >
+            <span className="flex-1">
+              ✅ Your list is saved — come back anytime to view your matches.
+            </span>
+            <button
+              type="button"
+              onClick={dismissSavedBanner}
+              aria-label="Dismiss"
+              className="opacity-70 hover:opacity-100"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
         <GlobalTertiaryEnrollment />
         {topFive && topFive.length > 0 && <NegotiationLeveragePanel schools={topFive} />}
         {!topFive || topFive.length === 0 ? (
@@ -1152,6 +1173,7 @@ const ResultsPanel = ({
                 We couldn't find <span className="font-semibold">{finalMatch.dreamSchool.query}</span> in our database. Try searching by the full official school name.
               </p>
             )}
+            <NextStepsChecklist />
           </>
         )}
       </div>
