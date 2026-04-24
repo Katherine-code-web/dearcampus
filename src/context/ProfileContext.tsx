@@ -120,31 +120,36 @@ const presetNameOf = (s: TierStrategy): string => {
 export const ProfileProvider = ({ children }: { children: ReactNode }) => {
   // Synchronous hydration from localStorage so the first render already has the user's data.
   const [{ initialProfile, restored }] = useState(() => {
-    const stored = loadProfile();
-    const storedStrategy = loadStrategy();
-    if (!stored && !storedStrategy) {
+    try {
+      const stored = loadProfile();
+      const storedStrategy = loadStrategy();
+      if (!stored && !storedStrategy) {
+        return { initialProfile: defaultProfile, restored: false };
+      }
+      const merged: Profile = {
+        ...defaultProfile,
+        ...(stored
+          ? {
+              gpa: stored.gpa ?? defaultProfile.gpa,
+              sat: stored.sat ?? defaultProfile.sat,
+              budget: stored.budget ?? defaultProfile.budget,
+              field: stored.fieldOfStudy ?? "",
+              dreamSchool: stored.dreamSchool ?? "",
+              homeState: stored.state ?? "",
+              nationality: (stored.nationality ?? "") as Profile["nationality"],
+              extracurriculars: stored.extracurriculars ?? "",
+              weights: stored.weights ?? defaultProfile.weights,
+            }
+          : {}),
+        tierStrategy: storedStrategy
+          ? { safety: storedStrategy.safety, target: storedStrategy.target, reach: storedStrategy.reach }
+          : defaultProfile.tierStrategy,
+      };
+      return { initialProfile: merged, restored: !!stored };
+    } catch (err) {
+      console.warn("[ProfileProvider] hydration failed, falling back to defaults", err);
       return { initialProfile: defaultProfile, restored: false };
     }
-    const merged: Profile = {
-      ...defaultProfile,
-      ...(stored
-        ? {
-            gpa: stored.gpa ?? defaultProfile.gpa,
-            sat: stored.sat ?? defaultProfile.sat,
-            budget: stored.budget ?? defaultProfile.budget,
-            field: stored.fieldOfStudy ?? "",
-            dreamSchool: stored.dreamSchool ?? "",
-            homeState: stored.state ?? "",
-            nationality: (stored.nationality ?? "") as Profile["nationality"],
-            extracurriculars: stored.extracurriculars ?? "",
-            weights: stored.weights ?? defaultProfile.weights,
-          }
-        : {}),
-      tierStrategy: storedStrategy
-        ? { safety: storedStrategy.safety, target: storedStrategy.target, reach: storedStrategy.reach }
-        : defaultProfile.tierStrategy,
-    };
-    return { initialProfile: merged, restored: !!stored };
   });
 
   const [profile, setProfile] = useState<Profile>(initialProfile);
