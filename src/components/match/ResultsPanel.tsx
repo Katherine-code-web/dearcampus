@@ -300,6 +300,8 @@ const SchoolCard = ({
     return () => clearTimeout(t);
   }, [mounted, tipFired, school, savings, onReachTip]);
 
+  const isDreamSchool = !!(school as TopFiveSchool & { isDreamSchool?: boolean }).isDreamSchool;
+
   return (
     <div
       style={{
@@ -307,6 +309,14 @@ const SchoolCard = ({
         transform: mounted ? "translateY(0)" : "translateY(30px)",
         transition: "opacity 500ms cubic-bezier(0.34, 1.56, 0.64, 1), transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1)",
         borderLeft: `4px solid ${borderLeft}`,
+        ...(isDreamSchool
+          ? {
+              borderColor: "hsl(var(--gold) / 0.7)",
+              boxShadow: "0 0 0 2px hsl(var(--gold) / 0.25), 0 8px 24px hsl(var(--gold) / 0.18)",
+              background:
+                "linear-gradient(180deg, hsl(var(--gold) / 0.06) 0%, white 60%)",
+            }
+          : {}),
       }}
       className="rounded-3xl border-2 border-navy/10 p-4 shadow-bubbly bg-white hover:-translate-y-1 hover:shadow-glow transition-all"
     >
@@ -314,6 +324,19 @@ const SchoolCard = ({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
             <div className="text-xs font-extrabold text-coral">#{index + 1} pick</div>
+            {isDreamSchool && (
+              <span
+                title="This is the dream school you told us about"
+                className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold border-2"
+                style={{
+                  background: "hsl(var(--gold) / 0.22)",
+                  color: "hsl(36 90% 28%)",
+                  borderColor: "hsl(var(--gold) / 0.6)",
+                }}
+              >
+                ⭐ Your Dream School
+              </span>
+            )}
             {isGreatValue && (
               <span
                 title={`Costs less than 80% of your $${budget!.toLocaleString()} budget — great value`}
@@ -567,6 +590,82 @@ function getBestInRow(values: number[], higherIsBetter: boolean) {
   if (higherIsBetter) return valid.reduce((a, b) => (b.v > a.v ? b : a)).i;
   return valid.reduce((a, b) => (b.v < a.v ? b : a)).i;
 }
+
+/* ───────── Dream School Card ───────── */
+type DreamSchoolEntry = TopFiveSchool & {
+  isDreamSchool: true;
+  notInTopFive: true;
+  reason: "overBudget" | "lowAdmitChance" | "lowVibeScore";
+};
+
+const DreamSchoolCard = ({ school, budget }: { school: DreamSchoolEntry; budget?: number }) => {
+  const ap = school.admission_probability;
+  const cost = school.estimated_annual_cost;
+  const score = school.score;
+  const overBy =
+    budget && typeof cost === "number" && cost > budget ? Math.round(cost - budget) : 0;
+
+  const reasonChip =
+    school.reason === "overBudget"
+      ? `💸 Over your budget${overBy ? ` by $${overBy.toLocaleString()}/yr` : ""}`
+      : school.reason === "lowAdmitChance"
+      ? `🎯 Very selective — ${typeof ap === "number" ? Math.round(ap * 100) : "?"}% admit rate`
+      : `📊 Vibe Score below your Top 5`;
+
+  const tip =
+    school.reason === "overBudget"
+      ? "Consider increasing your budget or look for merit scholarships at this school."
+      : school.reason === "lowAdmitChance"
+      ? "Raising your SAT above 1500 (or strengthening your profile) could improve your chances significantly."
+      : "Adjust your priority weights — if prestige matters more to you, this school may rank higher.";
+
+  return (
+    <div
+      className="rounded-3xl border-2 p-4 shadow-bubbly"
+      style={{
+        borderColor: "hsl(var(--gold) / 0.7)",
+        background: "linear-gradient(180deg, hsl(var(--gold) / 0.10) 0%, white 70%)",
+        boxShadow: "0 0 0 2px hsl(var(--gold) / 0.25), 0 8px 24px hsl(var(--gold) / 0.18)",
+      }}
+    >
+      <div className="flex items-center gap-2 mb-2">
+        <span className="text-xs font-extrabold tracking-wider uppercase" style={{ color: "hsl(36 90% 32%)" }}>
+          🌟 Your Dream School
+        </span>
+      </div>
+      <h3 className="font-display text-base text-navy leading-tight">{school.school_name}</h3>
+      <div className="mt-2 grid grid-cols-3 gap-2 text-xs">
+        <div className="rounded-xl bg-white/70 border-2 p-2" style={{ borderColor: "hsl(var(--gold) / 0.4)" }}>
+          <div className="text-[10px] text-muted-foreground font-semibold uppercase">Cost/yr</div>
+          <div className="font-extrabold text-navy">{fmtMoney(cost)}</div>
+        </div>
+        <div className="rounded-xl bg-white/70 border-2 p-2" style={{ borderColor: "hsl(var(--gold) / 0.4)" }}>
+          <div className="text-[10px] text-muted-foreground font-semibold uppercase">Admit</div>
+          <div className="font-extrabold text-navy">{fmtPct(ap)}</div>
+        </div>
+        <div className="rounded-xl bg-white/70 border-2 p-2" style={{ borderColor: "hsl(var(--gold) / 0.4)" }}>
+          <div className="text-[10px] text-muted-foreground font-semibold uppercase">Vibe</div>
+          <div className="font-extrabold text-navy">
+            {typeof score === "number" ? `${score.toFixed(1)}/10` : "—"}
+          </div>
+        </div>
+      </div>
+      <div className="mt-3">
+        <span
+          className="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[11px] font-extrabold border-2"
+          style={{
+            background: "hsl(var(--gold) / 0.18)",
+            color: "hsl(36 90% 28%)",
+            borderColor: "hsl(var(--gold) / 0.55)",
+          }}
+        >
+          {reasonChip}
+        </span>
+      </div>
+      <p className="mt-2 text-xs text-foreground/80 italic leading-relaxed">🦊 {tip}</p>
+    </div>
+  );
+};
 
 const ROW_LABELS: { key: string; label: string }[] = [
   { key: "category", label: "Tier" },
@@ -845,18 +944,31 @@ const ResultsPanel = ({
         {!topFive || topFive.length === 0 ? (
           <p className="text-sm text-muted-foreground">Results will appear here once the agent finishes ranking.</p>
         ) : (
-          topFive.map((s, i) => (
-            <SchoolCard
-              key={s.school_name + i}
-              school={s}
-              index={i}
-              field={field}
-              budget={budget}
-              betterRoi={betterRoiFlags[i]}
-              onCompare={() => setCompareOpen(true)}
-              onReachTip={onReachTip}
-            />
-          ))
+          <>
+            {topFive.map((s, i) => (
+              <SchoolCard
+                key={s.school_name + i}
+                school={s}
+                index={i}
+                field={field}
+                budget={budget}
+                betterRoi={betterRoiFlags[i]}
+                onCompare={() => setCompareOpen(true)}
+                onReachTip={onReachTip}
+              />
+            ))}
+            {finalMatch?.dreamSchool?.notInTopFive && (
+              <DreamSchoolCard
+                school={finalMatch.dreamSchool.notInTopFive}
+                budget={budget}
+              />
+            )}
+            {finalMatch?.dreamSchool?.dreamSchoolNotFound && (
+              <p className="text-xs text-muted-foreground italic px-2 pt-1">
+                We couldn't find <span className="font-semibold">{finalMatch.dreamSchool.query}</span> in our database. Try searching by the full official school name.
+              </p>
+            )}
+          </>
         )}
       </div>
 
