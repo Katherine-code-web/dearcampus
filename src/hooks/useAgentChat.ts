@@ -8,7 +8,6 @@ import {
 } from "@/lib/scholarships";
 import { selectTopFive, validateTopFive, type TierStrategy } from "@/lib/strategy";
 import { buildFinalMatchResult, summarizeFinalTop5, type FinalMatchResult } from "@/lib/matchPipeline";
-import { mergeWithSafetyPool } from "@/lib/safetyPoolAugment";
 import {
   loadChat,
   loadQuota,
@@ -327,13 +326,7 @@ export const useAgentChat = () => {
                 const rawPool = Array.isArray(evt.result.candidate_pool)
                   ? evt.result.candidate_pool
                   : rawTop;
-                // Augment Safety pool from offline business-school dataset so
-                // mid-stat international students can hit a 2-Safety quota.
-                const augmentedPool = mergeWithSafetyPool(
-                  rawPool as TopFiveSchool[],
-                  profile.field,
-                );
-                originalTopFiveRef.current = augmentedPool as TopFiveSchool[];
+                originalTopFiveRef.current = rawPool as TopFiveSchool[];
                 const requested = profile.tierStrategy;
                 const classifierProfile = {
                   nationality: profile.nationality,
@@ -342,7 +335,7 @@ export const useAgentChat = () => {
                   field: profile.field,
                 };
                 const result = buildFinalMatchResult(
-                  augmentedPool as TopFiveSchool[],
+                  rawPool as TopFiveSchool[],
                   requested,
                   classifierProfile,
                   undefined,

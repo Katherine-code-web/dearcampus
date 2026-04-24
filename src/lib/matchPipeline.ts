@@ -30,6 +30,7 @@ import {
   type ClassifierProfile,
   type TierBreakdown,
 } from "./tierClassifier";
+import { augmentSafetyPool } from "./safetyPoolAugment";
 import type { CalibrationParams } from "./calibration/config";
 
 /** The minimal shape every school in the pool must satisfy to be ranked. */
@@ -66,6 +67,8 @@ export type FinalMatchResult<T extends MatchSchool = MatchSchool> = {
     validationReasons: string[];
     scoreDistribution: { min: number; mean: number; max: number };
     tierBreakdowns: TierBreakdown[];
+    safetyAugmentationApplied: boolean;
+    safetyAugmentationAdded: number;
   };
 };
 
@@ -150,10 +153,35 @@ export function buildFinalMatchResult<T extends MatchSchool>(
   );
   const budgetApplied = budget && budget > 0 ? budget : null;
 
-  const supply = countSupply(budgetFiltered);
-  const feasibility = checkFeasibility(budgetFiltered, requested);
+  let augmentedPool = budgetFiltered;
+  let supply = countSupply(augmentedPool);
+  let augmentationApplied = false;
+  let augmentationAdded = 0;
 
-  const exactPick = selectTopFive(budgetFiltered, requested);
+  // Safety-pool augmentation: when the live pool can't satisfy the user's
+  // Safety count, top up from the static PCIP-filtered snapshot that matches
+  // the user's field. Purely additive — schools already in the pool are
+  // deduped out, so this never overrides normal flow. Requires a profile
+  // (augmentation is field-driven); unit tests without a profile bypass it.
+  if (profile && supply.safety < requested.safety) {
+    const existingUnitIds = new Set<number>();
+    for (const s of augmentedPool) {
+      if (typeof s.unitid === "number") existingUnitIds.add(s.unitid);
+    }
+    const extras = augmentSafetyPool(profile?.field, existingUnitIds);
+    const needed = Math.max(0, requested.safety - supply.safety);
+    const toAdd = extras.slice(0, Math.max(needed, 0));
+    if (toAdd.length > 0) {
+      augmentedPool = [...augmentedPool, ...(toAdd as unknown as T[])];
+      supply = countSupply(augmentedPool);
+      augmentationApplied = true;
+      augmentationAdded = toAdd.length;
+    }
+  }
+
+  const feasibility = checkFeasibility(augmentedPool, requested);
+
+  const exactPick = selectTopFive(augmentedPool, requested);
 
   let finalTop5: T[];
   let fallbackApplied = false;
@@ -163,7 +191,7 @@ export function buildFinalMatchResult<T extends MatchSchool>(
     finalTop5 = exactPick.picked;
   } else if (supply.total >= TOTAL_SLOTS) {
     const nearest = nearestFeasibleMix(requested, supply);
-    const nearestPick = selectTopFive(budgetFiltered, nearest);
+    const nearestPick = selectTopFive(augmentedPool, nearest);
     finalTop5 = nearestPick.picked;
     fallbackApplied = true;
     fallbackReason = `Requested ${strategyToString(requested)} not achievable from pool — relaxed to ${strategyToString(nearest)}.`;
@@ -225,6 +253,8 @@ export function buildFinalMatchResult<T extends MatchSchool>(
       validationReasons: validation.reasons,
       scoreDistribution: scoreDistributionOf(finalTop5),
       tierBreakdowns,
+      safetyAugmentationApplied: augmentationApplied,
+      safetyAugmentationAdded: augmentationAdded,
     },
   };
 }
