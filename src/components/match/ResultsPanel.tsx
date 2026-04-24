@@ -868,18 +868,31 @@ const ResultsPanel = ({
         {!topFive || topFive.length === 0 ? (
           <p className="text-sm text-muted-foreground">Results will appear here once the agent finishes ranking.</p>
         ) : (
-          topFive.map((s, i) => (
-            <SchoolCard
-              key={s.school_name + i}
-              school={s}
-              index={i}
-              field={field}
-              budget={budget}
-              betterRoi={betterRoiFlags[i]}
-              onCompare={() => setCompareOpen(true)}
-              onReachTip={onReachTip}
-            />
-          ))
+          <>
+            {topFive.map((s, i) => (
+              <SchoolCard
+                key={s.school_name + i}
+                school={s}
+                index={i}
+                field={field}
+                budget={budget}
+                betterRoi={betterRoiFlags[i]}
+                onCompare={() => setCompareOpen(true)}
+                onReachTip={onReachTip}
+              />
+            ))}
+            {finalMatch?.dreamSchool?.notInTopFive && (
+              <DreamSchoolCard
+                school={finalMatch.dreamSchool.notInTopFive}
+                budget={budget}
+              />
+            )}
+            {finalMatch?.dreamSchool?.dreamSchoolNotFound && (
+              <p className="text-xs text-muted-foreground italic px-2 pt-1">
+                We couldn't find <span className="font-semibold">{finalMatch.dreamSchool.query}</span> in our database. Try searching by the full official school name.
+              </p>
+            )}
+          </>
         )}
       </div>
 
