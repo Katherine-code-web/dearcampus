@@ -115,6 +115,15 @@ const ExtracurricularPanel = ({ activities, breakdown, loading, source, extracur
           </div>
         </div>
       )}
+
+      {extracurriculars && extracurriculars.trim() && (
+        <ECScoreExplainer
+          extracurriculars={extracurriculars}
+          field={field}
+          breakdown={breakdown}
+          showHeader={false}
+        />
+      )}
     </div>
   );
 };

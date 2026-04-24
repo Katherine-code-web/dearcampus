@@ -606,6 +606,12 @@ const Step5 = ({ draft, update }: { draft: Draft; update: <K extends keyof Draft
         <p className="text-[10.5px] text-muted-foreground italic">
           Takes ~2 min. Improves your match accuracy by up to 30%.
         </p>
+        {draft.extracurriculars.trim() && (
+          <ECScoreExplainer
+            extracurriculars={draft.extracurriculars}
+            field={draft.field}
+          />
+        )}
       </div>
     </div>
   );
