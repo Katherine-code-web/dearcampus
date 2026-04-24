@@ -313,6 +313,53 @@ const ToolChip = ({ tool }: { tool: ToolEvent }) => {
   );
 };
 
+const CondensedToolsChip = ({ tools }: { tools: ToolEvent[] }) => {
+  const running = tools.some((t) => t.status === "running");
+  const errored = tools.filter((t) => t.status === "error").length;
+  const done = tools.filter((t) => t.status === "done").length;
+
+  // Heuristic: count tool calls that look like scholarship lookups so the
+  // summary stays informative without listing each chip individually.
+  const scholarshipCount = tools.filter((t) =>
+    /scholarship|grant|aid/i.test(t.tool_name + " " + t.summary),
+  ).length;
+  const schoolCount = tools.length - scholarshipCount;
+
+  const parts: string[] = [];
+  if (schoolCount > 0) parts.push(`Analyzed ${schoolCount} school${schoolCount === 1 ? "" : "s"}`);
+  if (scholarshipCount > 0)
+    parts.push(`${scholarshipCount} eligible scholarship${scholarshipCount === 1 ? "" : "s"}`);
+  if (parts.length === 0) parts.push(`${tools.length} step${tools.length === 1 ? "" : "s"}`);
+
+  const label = running
+    ? `Working… ${parts.join(" · ")}`
+    : `${errored > 0 ? "⚠️" : "✓"} ${parts.join(" · ")}`;
+
+  const color = running
+    ? "bg-indigo/10 border-indigo/30 text-indigo"
+    : errored > 0
+      ? "bg-destructive/10 border-destructive/30 text-destructive"
+      : "bg-teal/10 border-teal/30 text-teal";
+
+  return (
+    <div
+      className={cn(
+        "inline-flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-full border w-fit max-w-full",
+        color,
+      )}
+    >
+      {running ? (
+        <Wrench className="h-3.5 w-3.5 animate-pulse shrink-0" />
+      ) : errored > 0 ? (
+        <X className="h-3.5 w-3.5 shrink-0" />
+      ) : (
+        <Check className="h-3.5 w-3.5 shrink-0" />
+      )}
+      <span className="truncate">{label}</span>
+    </div>
+  );
+};
+
 const ThinkingPulse = () => (
   <div className="bg-card border border-border rounded-2xl rounded-bl-sm px-4 py-3 inline-flex items-center gap-3 shadow-sm">
     <span className="inline-flex gap-1">
