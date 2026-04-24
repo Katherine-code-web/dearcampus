@@ -3,9 +3,14 @@ import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { X, BarChart3, RotateCw, MessageCircle, Download, ExternalLink, Search, Info } from "lucide-react";
+import { X, BarChart3, RotateCw, MessageCircle, Download, ExternalLink, Search, Info, Share2, Mail, FileText } from "lucide-react";
 import { toast } from "sonner";
 import { celebrate } from "@/lib/celebrate";
+import { useProfile } from "@/context/ProfileContext";
+import { useExtracurriculars } from "@/hooks/useExtracurriculars";
+import { computeReadiness, buildHandoffPack } from "@/lib/readiness";
+import { downloadHandoffPdf } from "@/lib/handoffExport";
+import NextStepsChecklist from "@/components/match/NextStepsChecklist";
 import { tierFromRatio } from "@/lib/tiers";
 import {
   admitBadge,
