@@ -223,10 +223,19 @@ const MessageBubble = ({
       <div className="flex-1 min-w-0 space-y-2">
         {labelChip}
 
-        {/* Tool call chips */}
-        {(message.tools ?? []).map((t) => (
-          <ToolChip key={t.id} tool={t} />
-        ))}
+        {/* Tool call chips — full list on desktop, condensed summary on mobile */}
+        {(message.tools ?? []).length > 0 && (
+          <>
+            <div className="hidden md:flex flex-col gap-2 items-start">
+              {(message.tools ?? []).map((t) => (
+                <ToolChip key={t.id} tool={t} />
+              ))}
+            </div>
+            <div className="md:hidden">
+              <CondensedToolsChip tools={message.tools ?? []} />
+            </div>
+          </>
+        )}
 
         {/* Thinking pulse */}
         {showThinking && <ThinkingPulse />}
