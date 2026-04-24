@@ -25,6 +25,7 @@ import {
 import { PRESETS, TOTAL_SLOTS, type TierStrategy } from "@/lib/strategy";
 import { ArrowLeft, ArrowRight, Pencil, Rocket, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import ECScoreExplainer from "@/components/match/ECScoreExplainer";
 
 type Props = {
   open: boolean;
