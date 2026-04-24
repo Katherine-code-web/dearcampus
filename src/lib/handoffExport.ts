@@ -6,6 +6,7 @@
  */
 import jsPDF from "jspdf";
 import type { HandoffPack } from "@/lib/readiness";
+import { computeQualityBadges } from "@/lib/qualityBadges";
 
 const triggerDownload = (blob: Blob, filename: string) => {
   const url = URL.createObjectURL(blob);
