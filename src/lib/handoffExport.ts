@@ -144,7 +144,12 @@ export const downloadHandoffPdf = (pack: HandoffPack) => {
       : "—",
   );
   kv("Field of Study", pack.student.fieldOfStudy);
-  kv("Dream School", pack.student.dreamSchool);
+  kv(
+    "Dream School",
+    pack.student.dreamSchool && pack.student.dreamSchool !== "Not specified"
+      ? formatDreamSchool(pack.student.dreamSchool)
+      : "Not specified",
+  );
   kv("Extracurriculars", pack.student.extracurriculars);
   const w = pack.student.priorityWeights;
   kv(
@@ -180,7 +185,13 @@ export const downloadHandoffPdf = (pack: HandoffPack) => {
       y,
     );
     y += 13;
-    writeWrapped(s.rationale, 9, 14);
+    // For the EC subscore, prefer a human-readable status over the raw score
+    // text — counselors and parents find "4/100" alarming and meaningless.
+    const rationale =
+      s.key === "extracurricular"
+        ? `Extracurricular Profile: ${ecScoreLabel(s.score)}`
+        : s.rationale;
+    writeWrapped(rationale, 9, 14);
   }
 
   // ── Top schools ──
@@ -230,7 +241,8 @@ export const downloadHandoffPdf = (pack: HandoffPack) => {
       if (flags.length) {
         writeWrapped(`Flags: ${flags.map((f) => f.pdfLabel).join("  ·  ")}`, 9, 14);
       }
-      if (s.why_recommended) writeWrapped(`Why: ${s.why_recommended}`, 9, 14);
+      if (s.why_recommended)
+        writeWrapped(`Why: ${reconcileWhyAdmitPct(s.why_recommended, s.admission_probability)}`, 9, 14);
       y += 4;
     });
   }
