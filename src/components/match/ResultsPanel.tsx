@@ -282,7 +282,11 @@ const SchoolCard = ({
   const hasAid = !!(cost && netAfterAid && netAfterAid < cost);
   const savings = hasAid ? (cost as number) - (netAfterAid as number) : 0;
   const roi = computeRoiScore(school);
-  const borderLeft = tierBorderColor(school.admission_category);
+  const tierBorder = tierBorderColor(school.admission_category);
+  const qualityBadges = computeQualityBadges(school, budget);
+  const lowGrad = qualityBadges.some((b) => b.key === "lowGradRate");
+  // Amber left border overrides tier border when grad-rate is low.
+  const borderLeft = lowGrad ? "hsl(36 90% 50%)" : tierBorder;
   const location = formatLocation(school.city, school.state);
   const admitBench = admitBenchmark(ap);
   const aidBench = hasAid ? aidBenchmark(netAfterAid) : null;
