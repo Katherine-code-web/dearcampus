@@ -23,7 +23,7 @@ const CATEGORY_EMOJI: Record<string, string> = {
   sports: "⚽", work: "💼", family_responsibility: "🏡", entrepreneurship: "🚀", other: "✨",
 };
 
-const ExtracurricularPanel = ({ activities, breakdown, loading, source }: Props) => {
+const ExtracurricularPanel = ({ activities, breakdown, loading, source, extracurriculars, field }: Props) => {
   const [open, setOpen] = useState(false);
   const lowConf = activities.filter((a) => a.confidence < LOW_CONFIDENCE_THRESHOLD);
 
