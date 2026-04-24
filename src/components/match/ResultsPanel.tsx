@@ -300,6 +300,8 @@ const SchoolCard = ({
     return () => clearTimeout(t);
   }, [mounted, tipFired, school, savings, onReachTip]);
 
+  const isDreamSchool = !!(school as TopFiveSchool & { isDreamSchool?: boolean }).isDreamSchool;
+
   return (
     <div
       style={{
@@ -307,6 +309,14 @@ const SchoolCard = ({
         transform: mounted ? "translateY(0)" : "translateY(30px)",
         transition: "opacity 500ms cubic-bezier(0.34, 1.56, 0.64, 1), transform 500ms cubic-bezier(0.34, 1.56, 0.64, 1)",
         borderLeft: `4px solid ${borderLeft}`,
+        ...(isDreamSchool
+          ? {
+              borderColor: "hsl(var(--gold) / 0.7)",
+              boxShadow: "0 0 0 2px hsl(var(--gold) / 0.25), 0 8px 24px hsl(var(--gold) / 0.18)",
+              background:
+                "linear-gradient(180deg, hsl(var(--gold) / 0.06) 0%, white 60%)",
+            }
+          : {}),
       }}
       className="rounded-3xl border-2 border-navy/10 p-4 shadow-bubbly bg-white hover:-translate-y-1 hover:shadow-glow transition-all"
     >
@@ -314,6 +324,19 @@ const SchoolCard = ({
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 flex-wrap">
             <div className="text-xs font-extrabold text-coral">#{index + 1} pick</div>
+            {isDreamSchool && (
+              <span
+                title="This is the dream school you told us about"
+                className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold border-2"
+                style={{
+                  background: "hsl(var(--gold) / 0.22)",
+                  color: "hsl(36 90% 28%)",
+                  borderColor: "hsl(var(--gold) / 0.6)",
+                }}
+              >
+                ⭐ Your Dream School
+              </span>
+            )}
             {isGreatValue && (
               <span
                 title={`Costs less than 80% of your $${budget!.toLocaleString()} budget — great value`}
