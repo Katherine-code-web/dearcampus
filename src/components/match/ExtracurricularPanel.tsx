@@ -5,13 +5,18 @@ import { useState } from "react";
 import { ChevronDown, ChevronUp, Loader2, AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { LOW_CONFIDENCE_THRESHOLD, type Activity, type ExtracurricularScoreBreakdown } from "@/lib/extracurriculars";
+import ECScoreExplainer from "./ECScoreExplainer";
 
 type Props = {
   activities: Activity[];
   breakdown: ExtracurricularScoreBreakdown;
   loading: boolean;
   source: "ai" | "regex" | "local";
+  /** Raw extracurriculars text (for the explainer panel). */
+  extracurriculars?: string;
+  field?: string;
 };
+
 
 const CATEGORY_EMOJI: Record<string, string> = {
   leadership: "🎖️", community_service: "🤝", research: "🔬", arts: "🎨",
