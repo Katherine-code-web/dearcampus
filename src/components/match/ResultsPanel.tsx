@@ -1060,9 +1060,22 @@ const ResultsPanel = ({
             </Tooltip>
           </TooltipProvider>
         </div>
-        <Button variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/20 rounded-full">
-          <X className="h-5 w-5" />
-        </Button>
+        <div className="flex items-center gap-2">
+          {topFive && topFive.length > 0 && (
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={handleDownloadReport}
+              className="rounded-full font-extrabold hidden sm:inline-flex"
+              title="Download counselor report (PDF)"
+            >
+              <FileText className="h-4 w-4 mr-1" /> Report
+            </Button>
+          )}
+          <Button variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/20 rounded-full">
+            <X className="h-5 w-5" />
+          </Button>
+        </div>
       </div>
 
       {topFive && topFive.length > 0 && (
