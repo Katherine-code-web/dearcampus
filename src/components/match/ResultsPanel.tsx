@@ -27,7 +27,7 @@ import FeasibilityBanner from "@/components/match/FeasibilityBanner";
 import MatchDebugPanel from "@/components/match/MatchDebugPanel";
 import ProfileCompletenessBanner from "@/components/match/ProfileCompletenessBanner";
 import type { FinalMatchResult } from "@/lib/matchPipeline";
-import { computeQualityBadges, hasLowGradRate, type QualityBadge } from "@/lib/qualityBadges";
+import { computeQualityBadges, type QualityBadge } from "@/lib/qualityBadges";
 
 type Props = {
   topFive: TopFiveSchool[] | null;
