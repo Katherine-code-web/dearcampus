@@ -7,6 +7,30 @@
 import jsPDF from "jspdf";
 import type { HandoffPack } from "@/lib/readiness";
 import { computeQualityBadges } from "@/lib/qualityBadges";
+import { formatDreamSchool } from "@/lib/schoolAliases";
+
+/** Translate a 0-100 EC score into a human-readable status line. */
+const ecScoreLabel = (score: number): string => {
+  if (score <= 0) return "No activities listed yet — recommend adding before applying";
+  if (score <= 20) return "Early stage — 1-2 activities listed. Recommend expanding.";
+  if (score <= 50) return "Developing profile — some activities on record";
+  if (score <= 80) return "Strong activity profile";
+  return "Excellent extracurricular profile";
+};
+
+/**
+ * Replace any "NN% admission rate" / "NN% admit" / "admit chance NN%" style
+ * snippets in the LLM-generated Why string with the canonical admit % we
+ * already display in the stats row, so the two numbers can never disagree.
+ */
+const reconcileWhyAdmitPct = (why: string, admitProb?: number): string => {
+  if (typeof admitProb !== "number" || !Number.isFinite(admitProb)) return why;
+  const canonical = `${Math.round(admitProb * 100)}%`;
+  return why.replace(
+    /(\d{1,3})\s*%\s*(admission(?:\s+rate)?|admit(?:\s+(?:rate|chance|probability))?)/gi,
+    (_m, _pct, kind) => `${canonical} ${kind}`,
+  );
+};
 
 const triggerDownload = (blob: Blob, filename: string) => {
   const url = URL.createObjectURL(blob);
@@ -120,7 +144,12 @@ export const downloadHandoffPdf = (pack: HandoffPack) => {
       : "—",
   );
   kv("Field of Study", pack.student.fieldOfStudy);
-  kv("Dream School", pack.student.dreamSchool);
+  kv(
+    "Dream School",
+    pack.student.dreamSchool && pack.student.dreamSchool !== "Not specified"
+      ? formatDreamSchool(pack.student.dreamSchool)
+      : "Not specified",
+  );
   kv("Extracurriculars", pack.student.extracurriculars);
   const w = pack.student.priorityWeights;
   kv(
@@ -156,7 +185,13 @@ export const downloadHandoffPdf = (pack: HandoffPack) => {
       y,
     );
     y += 13;
-    writeWrapped(s.rationale, 9, 14);
+    // For the EC subscore, prefer a human-readable status over the raw score
+    // text — counselors and parents find "4/100" alarming and meaningless.
+    const rationale =
+      s.key === "extracurricular"
+        ? `Extracurricular Profile: ${ecScoreLabel(s.score)}`
+        : s.rationale;
+    writeWrapped(rationale, 9, 14);
   }
 
   // ── Top schools ──
@@ -206,7 +241,8 @@ export const downloadHandoffPdf = (pack: HandoffPack) => {
       if (flags.length) {
         writeWrapped(`Flags: ${flags.map((f) => f.pdfLabel).join("  ·  ")}`, 9, 14);
       }
-      if (s.why_recommended) writeWrapped(`Why: ${s.why_recommended}`, 9, 14);
+      if (s.why_recommended)
+        writeWrapped(`Why: ${reconcileWhyAdmitPct(s.why_recommended, s.admission_probability)}`, 9, 14);
       y += 4;
     });
   }
