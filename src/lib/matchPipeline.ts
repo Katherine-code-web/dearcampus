@@ -32,6 +32,7 @@ import {
 } from "./tierClassifier";
 import { augmentSafetyPool } from "./safetyPoolAugment";
 import { augmentTargetPool } from "./targetPoolAugment";
+import { dreamSchoolNeedles } from "./schoolAliases";
 import type { CalibrationParams } from "./calibration/config";
 
 /** The minimal shape every school in the pool must satisfy to be ranked. */
