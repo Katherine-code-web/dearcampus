@@ -223,10 +223,19 @@ const MessageBubble = ({
       <div className="flex-1 min-w-0 space-y-2">
         {labelChip}
 
-        {/* Tool call chips */}
-        {(message.tools ?? []).map((t) => (
-          <ToolChip key={t.id} tool={t} />
-        ))}
+        {/* Tool call chips — full list on desktop, condensed summary on mobile */}
+        {(message.tools ?? []).length > 0 && (
+          <>
+            <div className="hidden md:flex flex-col gap-2 items-start">
+              {(message.tools ?? []).map((t) => (
+                <ToolChip key={t.id} tool={t} />
+              ))}
+            </div>
+            <div className="md:hidden">
+              <CondensedToolsChip tools={message.tools ?? []} />
+            </div>
+          </>
+        )}
 
         {/* Thinking pulse */}
         {showThinking && <ThinkingPulse />}
@@ -300,6 +309,53 @@ const ToolChip = ({ tool }: { tool: ToolEvent }) => {
     >
       {icon}
       <span>{tool.summary}</span>
+    </div>
+  );
+};
+
+const CondensedToolsChip = ({ tools }: { tools: ToolEvent[] }) => {
+  const running = tools.some((t) => t.status === "running");
+  const errored = tools.filter((t) => t.status === "error").length;
+  const done = tools.filter((t) => t.status === "done").length;
+
+  // Heuristic: count tool calls that look like scholarship lookups so the
+  // summary stays informative without listing each chip individually.
+  const scholarshipCount = tools.filter((t) =>
+    /scholarship|grant|aid/i.test(t.tool_name + " " + t.summary),
+  ).length;
+  const schoolCount = tools.length - scholarshipCount;
+
+  const parts: string[] = [];
+  if (schoolCount > 0) parts.push(`Analyzed ${schoolCount} school${schoolCount === 1 ? "" : "s"}`);
+  if (scholarshipCount > 0)
+    parts.push(`${scholarshipCount} eligible scholarship${scholarshipCount === 1 ? "" : "s"}`);
+  if (parts.length === 0) parts.push(`${tools.length} step${tools.length === 1 ? "" : "s"}`);
+
+  const label = running
+    ? `Working… ${parts.join(" · ")}`
+    : `${errored > 0 ? "⚠️" : "✓"} ${parts.join(" · ")}`;
+
+  const color = running
+    ? "bg-indigo/10 border-indigo/30 text-indigo"
+    : errored > 0
+      ? "bg-destructive/10 border-destructive/30 text-destructive"
+      : "bg-teal/10 border-teal/30 text-teal";
+
+  return (
+    <div
+      className={cn(
+        "inline-flex items-center gap-2 text-xs font-medium px-3 py-1.5 rounded-full border w-fit max-w-full",
+        color,
+      )}
+    >
+      {running ? (
+        <Wrench className="h-3.5 w-3.5 animate-pulse shrink-0" />
+      ) : errored > 0 ? (
+        <X className="h-3.5 w-3.5 shrink-0" />
+      ) : (
+        <Check className="h-3.5 w-3.5 shrink-0" />
+      )}
+      <span className="truncate">{label}</span>
     </div>
   );
 };
