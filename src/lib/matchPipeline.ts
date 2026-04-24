@@ -31,6 +31,7 @@ import {
   type TierBreakdown,
 } from "./tierClassifier";
 import { augmentSafetyPool } from "./safetyPoolAugment";
+import { augmentTargetPool } from "./targetPoolAugment";
 import type { CalibrationParams } from "./calibration/config";
 
 /** The minimal shape every school in the pool must satisfy to be ranked. */
@@ -85,6 +86,8 @@ export type FinalMatchResult<T extends MatchSchool = MatchSchool> = {
     tierBreakdowns: TierBreakdown[];
     safetyAugmentationApplied: boolean;
     safetyAugmentationAdded: number;
+    targetAugmentationApplied: boolean;
+    targetAugmentationAdded: number;
   };
 };
 
@@ -173,25 +176,51 @@ export function buildFinalMatchResult<T extends MatchSchool>(
   let supply = countSupply(augmentedPool);
   let augmentationApplied = false;
   let augmentationAdded = 0;
+  let targetAugmentationApplied = false;
+  let targetAugmentationAdded = 0;
 
   // Safety-pool augmentation: when the live pool can't satisfy the user's
   // Safety count, top up from the static PCIP-filtered snapshot that matches
   // the user's field. Purely additive — schools already in the pool are
   // deduped out, so this never overrides normal flow. Requires a profile
   // (augmentation is field-driven); unit tests without a profile bypass it.
+  // Budget is enforced on extras BEFORE the slice, so over-budget schools
+  // can never appear in results regardless of tier.
   if (profile && supply.safety < requested.safety) {
     const existingUnitIds = new Set<number>();
     for (const s of augmentedPool) {
       if (typeof s.unitid === "number") existingUnitIds.add(s.unitid);
     }
-    const extras = augmentSafetyPool(profile?.field, existingUnitIds);
+    const rawExtras = augmentSafetyPool(profile?.field, existingUnitIds);
+    const { kept: extras } = applyBudgetFilter(rawExtras as unknown as T[], budget);
     const needed = Math.max(0, requested.safety - supply.safety);
     const toAdd = extras.slice(0, Math.max(needed, 0));
     if (toAdd.length > 0) {
-      augmentedPool = [...augmentedPool, ...(toAdd as unknown as T[])];
+      augmentedPool = [...augmentedPool, ...toAdd];
       supply = countSupply(augmentedPool);
       augmentationApplied = true;
       augmentationAdded = toAdd.length;
+    }
+  }
+
+  // Target-pool augmentation: mirrors the safety flow, but for the Target
+  // tier. Currently Business-only (only major with a dedicated snapshot);
+  // returns [] for other fields. Budget is enforced BEFORE the slice so
+  // over-budget extras never appear.
+  if (profile && supply.target < requested.target) {
+    const existingUnitIds = new Set<number>();
+    for (const s of augmentedPool) {
+      if (typeof s.unitid === "number") existingUnitIds.add(s.unitid);
+    }
+    const rawExtras = augmentTargetPool(profile?.field, existingUnitIds);
+    const { kept: extras } = applyBudgetFilter(rawExtras as unknown as T[], budget);
+    const needed = Math.max(0, requested.target - supply.target);
+    const toAdd = extras.slice(0, Math.max(needed, 0));
+    if (toAdd.length > 0) {
+      augmentedPool = [...augmentedPool, ...toAdd];
+      supply = countSupply(augmentedPool);
+      targetAugmentationApplied = true;
+      targetAugmentationAdded = toAdd.length;
     }
   }
 
@@ -325,6 +354,8 @@ export function buildFinalMatchResult<T extends MatchSchool>(
       tierBreakdowns,
       safetyAugmentationApplied: augmentationApplied,
       safetyAugmentationAdded: augmentationAdded,
+      targetAugmentationApplied,
+      targetAugmentationAdded,
     },
   };
 }
