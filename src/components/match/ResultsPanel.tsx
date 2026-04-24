@@ -487,18 +487,42 @@ const SchoolCard = ({
               </span>
             )}
             {(school as TopFiveSchool & { augmented?: boolean }).augmented && (
-              <span
-                title="Sourced from our extended Safety pool — a strong-fit safety match for your field & budget"
-                className="inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-extrabold border-2"
-                style={{
-                  background: "hsl(var(--mint-bg) / 0.18)",
-                  color: "hsl(168 60% 28%)",
-                  borderColor: "hsl(var(--mint-bg) / 0.55)",
-                }}
-              >
-                ✓ Safety Pick
-              </span>
+              <TooltipProvider delayDuration={120}>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <button
+                      type="button"
+                      onClick={(e) => e.stopPropagation()}
+                      className="inline-flex items-center gap-0.5 rounded-full px-2 py-1 text-[10px] font-extrabold border-2 min-h-[28px] cursor-help"
+                      style={{
+                        background: "hsl(var(--mint-bg) / 0.18)",
+                        color: "hsl(168 60% 28%)",
+                        borderColor: "hsl(var(--mint-bg) / 0.55)",
+                      }}
+                    >
+                      ✓ Safety Pick
+                    </button>
+                  </TooltipTrigger>
+                  <TooltipContent side="top" className="max-w-[280px] text-[11.5px] leading-snug">
+                    <div className="font-semibold mb-1">✓ Safety Pick — What does this mean?</div>
+                    <p className="mb-1.5">
+                      This school was added from our extended Safety pool because your main candidate pool
+                      didn't have enough Safety-tier options for your field and budget.
+                    </p>
+                    <div className="font-semibold mb-0.5">It meets all your filters:</div>
+                    <ul className="space-y-0.5">
+                      <li>✓ Admit rate fits your profile</li>
+                      <li>✓ Within your {typeof budget === "number" && budget > 0 ? `$${budget.toLocaleString()}` : "set"} budget</li>
+                      <li>✓ Strong {field || "program"} program</li>
+                    </ul>
+                    <p className="italic opacity-80 pt-1.5">
+                      It counts as a real Safety school — not a fallback.
+                    </p>
+                  </TooltipContent>
+                </Tooltip>
+              </TooltipProvider>
             )}
+
           </div>
           <h3 className="font-display text-base text-navy leading-tight truncate">{school.school_name}</h3>
           {location && (
