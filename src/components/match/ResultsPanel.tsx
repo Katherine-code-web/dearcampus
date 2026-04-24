@@ -516,7 +516,10 @@ const SchoolCard = ({
             <span>🚪</span><span>Admit</span>
             <InfoLink to="/about-data#admit" label="Admit Rate" />
           </div>
-          <div className="mt-1 text-base font-extrabold text-navy">{fmtPct(ap)}</div>
+          <div className="mt-1 text-base font-extrabold text-navy inline-flex items-center gap-1">
+            {fmtPct(ap)}
+            <AdmitRateInfo school={school} ap={ap} />
+          </div>
           {admitBench && (
             <div className="mt-0.5 text-[9px] font-bold leading-tight" style={{ color: admitBench.color }}>
               {admitBench.text}
