@@ -373,6 +373,8 @@ export type HandoffSchool = {
   estimated_annual_cost?: number;
   median_earnings_10yr?: number;
   admission_probability?: number;
+  /** Used to derive the "Low graduation rate" handoff flag. */
+  completion_rate?: number;
   why_recommended?: string;
 };
 

@@ -6,6 +6,7 @@
  */
 import jsPDF from "jspdf";
 import type { HandoffPack } from "@/lib/readiness";
+import { computeQualityBadges } from "@/lib/qualityBadges";
 
 const triggerDownload = (blob: Blob, filename: string) => {
   const url = URL.createObjectURL(blob);
@@ -191,6 +192,20 @@ export const downloadHandoffPdf = (pack: HandoffPack) => {
       if (typeof s.admission_probability === "number")
         bits.push(`Admit chance: ${Math.round(s.admission_probability * 100)}%`);
       if (bits.length) writeWrapped(bits.join("  ·  "), 9, 14);
+      // Data-quality flags — same logic as the in-app badge pills, rendered
+      // as plain text since the PDF is colorless. Keep stable ordering so
+      // counselors can scan multiple schools quickly.
+      const flags = computeQualityBadges(
+        {
+          completion_rate: s.completion_rate,
+          estimated_annual_cost: s.estimated_annual_cost,
+          median_earnings_10yr: s.median_earnings_10yr,
+        },
+        pack.student.annualBudget > 0 ? pack.student.annualBudget : undefined,
+      );
+      if (flags.length) {
+        writeWrapped(`Flags: ${flags.map((f) => f.pdfLabel).join("  ·  ")}`, 9, 14);
+      }
       if (s.why_recommended) writeWrapped(`Why: ${s.why_recommended}`, 9, 14);
       y += 4;
     });

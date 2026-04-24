@@ -27,6 +27,7 @@ import FeasibilityBanner from "@/components/match/FeasibilityBanner";
 import MatchDebugPanel from "@/components/match/MatchDebugPanel";
 import ProfileCompletenessBanner from "@/components/match/ProfileCompletenessBanner";
 import type { FinalMatchResult } from "@/lib/matchPipeline";
+import { computeQualityBadges, type QualityBadge } from "@/lib/qualityBadges";
 
 type Props = {
   topFive: TopFiveSchool[] | null;
@@ -140,6 +141,46 @@ const InfoLink = ({ to, label }: { to: string; label: string }) => (
     <Info className="w-3 h-3" />
   </Link>
 );
+
+/* Data-quality badge pill — same component used inside cards and the
+ * compare modal. Tone → semantic color mapping is local to this component. */
+const QualityBadgePill = ({ badge }: { badge: QualityBadge }) => {
+  const styles =
+    badge.tone === "amber"
+      ? {
+          background: "hsl(36 95% 92%)",
+          color: "hsl(28 80% 30%)",
+          borderColor: "hsl(36 90% 55%)",
+        }
+      : badge.tone === "red"
+      ? {
+          background: "hsl(var(--coral) / 0.15)",
+          color: "hsl(var(--coral))",
+          borderColor: "hsl(var(--coral) / 0.55)",
+        }
+      : {
+          background: "hsl(var(--mint-bg) / 0.18)",
+          color: "hsl(168 60% 26%)",
+          borderColor: "hsl(var(--mint-bg) / 0.6)",
+        };
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold border-2 cursor-help"
+            style={styles}
+          >
+            {badge.label}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="max-w-[220px] text-xs">
+          {badge.tooltip}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+};
 
 /* Major-specific salary block — RANGE ONLY, never a single number */
 const MajorSalaryBlock = ({
@@ -281,7 +322,11 @@ const SchoolCard = ({
   const hasAid = !!(cost && netAfterAid && netAfterAid < cost);
   const savings = hasAid ? (cost as number) - (netAfterAid as number) : 0;
   const roi = computeRoiScore(school);
-  const borderLeft = tierBorderColor(school.admission_category);
+  const tierBorder = tierBorderColor(school.admission_category);
+  const qualityBadges = computeQualityBadges(school, budget);
+  const lowGrad = qualityBadges.some((b) => b.key === "lowGradRate");
+  // Amber left border overrides tier border when grad-rate is low.
+  const borderLeft = lowGrad ? "hsl(36 90% 50%)" : tierBorder;
   const location = formatLocation(school.city, school.state);
   const admitBench = admitBenchmark(ap);
   const aidBench = hasAid ? aidBenchmark(netAfterAid) : null;
@@ -384,6 +429,14 @@ const SchoolCard = ({
         </div>
         <CategoryStamp cat={school.admission_category} school={school} />
       </div>
+
+      {qualityBadges.length > 0 && (
+        <div className="mt-2 flex flex-wrap gap-1.5">
+          {qualityBadges.map((b) => (
+            <QualityBadgePill key={b.key} badge={b} />
+          ))}
+        </div>
+      )}
 
       <div className="mt-3 mb-3">
         <div className="flex justify-between mb-1">
@@ -674,10 +727,21 @@ const ROW_LABELS: { key: string; label: string }[] = [
   { key: "earn", label: "🚀 10yr Earnings" },
   { key: "grad", label: "🎓 Grad Rate" },
   { key: "adm", label: "🚪 Admission %" },
+  { key: "flags", label: "🚦 Flags" },
   { key: "scholar", label: "🎁 Scholarships" },
 ];
 
-const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; open: boolean; onClose: () => void }) => {
+const CompareModal = ({
+  schools,
+  open,
+  onClose,
+  budget,
+}: {
+  schools: TopFiveSchool[];
+  open: boolean;
+  onClose: () => void;
+  budget?: number;
+}) => {
   const costs = schools.map((s) => s.estimated_annual_cost ?? 0);
   const earnings = schools.map((s) => s.median_earnings_10yr ?? 0);
   const grads = schools.map((s) => s.completion_rate ?? 0);
@@ -737,6 +801,17 @@ const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; op
       case "earn": return <span style={{ fontWeight: i === bestEarn ? 800 : 600 }}>{fmtMoney(s.median_earnings_10yr)}</span>;
       case "grad": return <span style={{ fontWeight: i === bestGrad ? 800 : 600 }}>{fmtPct(s.completion_rate)}</span>;
       case "adm": return <span style={{ fontWeight: i === bestAdm ? 800 : 600 }}>{fmtPct(s.admission_probability)}</span>;
+      case "flags": {
+        const badges = computeQualityBadges(s, budget);
+        if (badges.length === 0) return <span className="text-xs text-muted-foreground">—</span>;
+        return (
+          <div className="flex flex-wrap gap-1 justify-center">
+            {badges.map((b) => (
+              <QualityBadgePill key={b.key} badge={b} />
+            ))}
+          </div>
+        );
+      }
       case "scholar": {
         const own = filterSchoolScholarships(s.school_name, s.eligible_scholarships);
         return (
@@ -995,7 +1070,7 @@ const ResultsPanel = ({
       )}
 
       {topFive && topFive.length > 0 && (
-        <CompareModal schools={topFive} open={compareOpen} onClose={() => setCompareOpen(false)} />
+        <CompareModal schools={topFive} open={compareOpen} onClose={() => setCompareOpen(false)} budget={budget} />
       )}
     </div>
   );

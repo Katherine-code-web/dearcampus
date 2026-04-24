@@ -63,6 +63,7 @@ const AuditPanel = ({ topFive, onFocusProfile }: Props) => {
         estimated_annual_cost: s.estimated_annual_cost,
         median_earnings_10yr: s.median_earnings_10yr,
         admission_probability: s.admission_probability,
+        completion_rate: s.completion_rate,
         why_recommended: s.why_recommended,
       })),
     [topFive],
