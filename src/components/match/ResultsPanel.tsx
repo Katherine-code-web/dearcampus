@@ -727,10 +727,21 @@ const ROW_LABELS: { key: string; label: string }[] = [
   { key: "earn", label: "🚀 10yr Earnings" },
   { key: "grad", label: "🎓 Grad Rate" },
   { key: "adm", label: "🚪 Admission %" },
+  { key: "flags", label: "🚦 Flags" },
   { key: "scholar", label: "🎁 Scholarships" },
 ];
 
-const CompareModal = ({ schools, open, onClose }: { schools: TopFiveSchool[]; open: boolean; onClose: () => void }) => {
+const CompareModal = ({
+  schools,
+  open,
+  onClose,
+  budget,
+}: {
+  schools: TopFiveSchool[];
+  open: boolean;
+  onClose: () => void;
+  budget?: number;
+}) => {
   const costs = schools.map((s) => s.estimated_annual_cost ?? 0);
   const earnings = schools.map((s) => s.median_earnings_10yr ?? 0);
   const grads = schools.map((s) => s.completion_rate ?? 0);
