@@ -282,9 +282,12 @@ export function buildFinalMatchResult<T extends MatchSchool>(
   let dreamSchool: FinalMatchResult<T>["dreamSchool"];
   const dreamQuery = profile?.dreamSchool?.trim();
   if (dreamQuery) {
-    const needle = dreamQuery.toLowerCase();
-    const matchesNeedle = (s: T) =>
-      typeof s.school_name === "string" && s.school_name.toLowerCase().includes(needle);
+    const needles = dreamSchoolNeedles(dreamQuery);
+    const matchesNeedle = (s: T) => {
+      if (typeof s.school_name !== "string") return false;
+      const hay = s.school_name.toLowerCase();
+      return needles.some((n) => hay.includes(n));
+    };
     const inTop = finalTop5.find(matchesNeedle);
     if (inTop) {
       (inTop as T & { isDreamSchool?: boolean }).isDreamSchool = true;
