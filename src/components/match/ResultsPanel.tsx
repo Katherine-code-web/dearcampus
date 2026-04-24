@@ -26,7 +26,6 @@ import {
 import type { MajorSalary, TopFiveSchool } from "@/hooks/useAgentChat";
 import type { TierStrategy } from "@/lib/strategy";
 import { explainTier, isBetterRoiTiebreak, validateTopFive } from "@/lib/strategy";
-import GlobalTertiaryEnrollment from "@/components/match/GlobalTertiaryEnrollment";
 import NegotiationLeveragePanel from "@/components/match/NegotiationLeveragePanel";
 import FeasibilityBanner from "@/components/match/FeasibilityBanner";
 import MatchDebugPanel from "@/components/match/MatchDebugPanel";
@@ -1072,7 +1071,8 @@ const ResultsPanel = ({
               <FileText className="h-4 w-4 mr-1" /> Report
             </Button>
           )}
-          <Button variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/20 rounded-full">
+          {/* Hidden on mobile — the bottom-sheet provides its own X. Visible on desktop where the panel sits in a tab. */}
+          <Button variant="ghost" size="icon" onClick={onClose} className="text-white hover:bg-white/20 rounded-full hidden md:inline-flex">
             <X className="h-5 w-5" />
           </Button>
         </div>
@@ -1144,7 +1144,6 @@ const ResultsPanel = ({
             </button>
           </div>
         )}
-        <GlobalTertiaryEnrollment />
         {topFive && topFive.length > 0 && <NegotiationLeveragePanel schools={topFive} />}
         {!topFive || topFive.length === 0 ? (
           <p className="text-sm text-muted-foreground">Results will appear here once the agent finishes ranking.</p>

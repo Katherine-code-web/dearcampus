@@ -55,7 +55,7 @@ const Index = () => {
       <section className="relative min-h-screen bg-[hsl(var(--mint-bg))] flex items-center justify-center overflow-hidden">
         <div className="absolute inset-0 pattern-dots opacity-60 pointer-events-none" />
 
-        <div className="relative max-w-6xl mx-auto px-6 text-center pt-28 pb-12">
+        <div className="relative max-w-6xl mx-auto px-6 text-center pt-32 md:pt-28 pb-12">
           <div className="inline-block mb-5 px-4 py-1.5 rounded-full bg-white/25 backdrop-blur border-2 border-white/40 text-white text-sm font-extrabold">
             🗺️ Your epic college quest starts here
           </div>
@@ -82,13 +82,13 @@ const Index = () => {
               <div className="absolute -bottom-2 left-1/2 -translate-x-1/2 w-4 h-4 bg-white border-r-2 border-b-2 border-navy/10 rotate-45" />
             </div>
 
-            <div className="flex items-end justify-center gap-2 md:gap-4 flex-wrap">
+            <div className="grid grid-cols-2 md:flex md:items-end md:justify-center gap-2 md:gap-4 max-w-sm md:max-w-none mx-auto place-items-center">
               {heroAnimals.map((a) => (
                 <img
                   key={a.alt}
                   src={a.src}
                   alt={a.alt}
-                  className="chibi-in mascot-bob w-24 md:w-36 lg:w-44 h-auto drop-shadow-xl"
+                  className="chibi-in mascot-bob w-28 md:w-36 lg:w-44 h-auto drop-shadow-xl"
                   style={{ animationDelay: `${a.delay}ms` }}
                   draggable={false}
                 />
