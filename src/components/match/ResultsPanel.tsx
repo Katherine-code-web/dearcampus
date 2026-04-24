@@ -142,6 +142,46 @@ const InfoLink = ({ to, label }: { to: string; label: string }) => (
   </Link>
 );
 
+/* Data-quality badge pill — same component used inside cards and the
+ * compare modal. Tone → semantic color mapping is local to this component. */
+const QualityBadgePill = ({ badge }: { badge: QualityBadge }) => {
+  const styles =
+    badge.tone === "amber"
+      ? {
+          background: "hsl(36 95% 92%)",
+          color: "hsl(28 80% 30%)",
+          borderColor: "hsl(36 90% 55%)",
+        }
+      : badge.tone === "red"
+      ? {
+          background: "hsl(var(--coral) / 0.15)",
+          color: "hsl(var(--coral))",
+          borderColor: "hsl(var(--coral) / 0.55)",
+        }
+      : {
+          background: "hsl(var(--mint-bg) / 0.18)",
+          color: "hsl(168 60% 26%)",
+          borderColor: "hsl(var(--mint-bg) / 0.6)",
+        };
+  return (
+    <TooltipProvider delayDuration={150}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-extrabold border-2 cursor-help"
+            style={styles}
+          >
+            {badge.label}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent side="top" className="max-w-[220px] text-xs">
+          {badge.tooltip}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+};
+
 /* Major-specific salary block — RANGE ONLY, never a single number */
 const MajorSalaryBlock = ({
   field,
