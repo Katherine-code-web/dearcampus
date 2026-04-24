@@ -149,7 +149,7 @@ const FeasibilityBanner = ({
       </div>
 
       {missingTiers.length > 0 && (
-        <div className="rounded-xl border border-coral/30 bg-white/60">
+        <div className="rounded-xl border border-gold/40 bg-white/60">
           <button
             type="button"
             onClick={() => setShowBlockers((v) => !v)}
