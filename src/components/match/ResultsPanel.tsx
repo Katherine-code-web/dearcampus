@@ -1070,7 +1070,7 @@ const ResultsPanel = ({
       )}
 
       {topFive && topFive.length > 0 && (
-        <CompareModal schools={topFive} open={compareOpen} onClose={() => setCompareOpen(false)} />
+        <CompareModal schools={topFive} open={compareOpen} onClose={() => setCompareOpen(false)} budget={budget} />
       )}
     </div>
   );
